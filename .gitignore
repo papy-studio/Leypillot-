@@ -6,3 +6,30 @@ __pycache__/
 *.py[cod]
 frontend/node_modules/
 frontend/dist/
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Secrets
+.env
+
+# Données brutes collectées
+donnees_brutes/
+
+# Front
+web/node_modules/
+web/dist/
+
+# Éditeurs et système
+.vscode/
+.idea/
+.DS_Store
