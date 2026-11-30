@@ -7,9 +7,15 @@ from pathlib import Path
 
 import pytest
 
-from leypilot.calcul.enregistrement import chiffrer_et_enregistrer, proposer_regle, rejouer
+from leypilot.calcul import enregistrement
+from leypilot.calcul.enregistrement import (
+    chiffrer_et_enregistrer,
+    proposer_regle,
+    regles_ont_change,
+    rejouer,
+)
 from leypilot.calcul.interface import MesureChiffrable
-from leypilot.commun.modeles.calcul import Calcul
+from leypilot.commun.modeles.calcul import Calcul, RegleProposee
 from leypilot.commun.modeles.mesure import Mesure
 from leypilot.mesure.schemas import Dispositif, StatutMesure
 
@@ -64,12 +70,49 @@ def test_profil_incomplet_est_enregistre(session, mesure):
     calcul = chiffrer(session, mesure, entrees={"effectif": 40})
     assert calcul.statut == "impossible"
     assert calcul.ecart is None
-    assert calcul.champs_manquants == ["depenses_innovation"]
+    assert calcul.champs_manquants == ["depenses_innovation", "chiffre_affaires"]
 
 
 def test_brouillon_de_regle(session, mesure):
     regle = proposer_regle(session, mesure)
-    assert regle.statut == "brouillon"
+    assert regle.statut == "en_attente"
     assert regle.nouvelle_valeur == Decimal("0.20")
     assert regle.date_effet == date(2026, 1, 1)
     assert "montant" not in json.dumps(regle.brouillon_json)
+
+
+def test_deux_clients_au_meme_profil_ont_chacun_leur_ligne(session, mesure):
+    premier = chiffrer_et_enregistrer(session, 101, CLIENT["entrees"], mesure, 2026)
+    second = chiffrer_et_enregistrer(session, 202, CLIENT["entrees"], mesure, 2026)
+    assert premier.id != second.id
+    assert (premier.client_id, second.client_id) == (101, 202)
+    assert session.query(Calcul).count() == 2
+
+
+def test_profil_avec_decimal_et_date(session, mesure):
+    entrees = {
+        **CLIENT["entrees"],
+        "depenses_innovation": Decimal("400000"),
+        "date_creation": date(2015, 3, 1),
+    }
+    calcul = chiffrer(session, mesure, entrees=entrees)
+    assert calcul.ecart == Decimal("40000.00")
+    assert calcul.entrees_json["date_creation"] == "2015-03-01"
+    assert rejouer(calcul) is True
+
+
+def test_rejeu_avec_les_regles_d_origine(session, mesure, monkeypatch):
+    calcul = chiffrer(session, mesure)
+    regles = enregistrement.charger("CII")
+    regles["plafond_depenses"]["valeurs"]["2026-01-01"] = 100000  # le YAML change ensuite
+    monkeypatch.setattr("leypilot.calcul.moteur.charger", lambda dispositif: regles)
+    monkeypatch.setattr(enregistrement, "empreinte_regles", lambda dispositif: "nouvelles")
+    assert rejouer(calcul) is True  # on retrouve les 40 000 € d'origine
+    assert regles_ont_change(calcul) is True
+
+
+def test_pas_de_brouillon_en_double(session, mesure):
+    premier = proposer_regle(session, mesure)
+    second = proposer_regle(session, mesure)
+    assert premier.id == second.id
+    assert session.query(RegleProposee).count() == 1
