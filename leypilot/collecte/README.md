@@ -8,11 +8,13 @@ Tâche de nuit (appelée par le planificateur de P5) :
 
 ```python
 from datetime import date, timedelta
-from leypilot.collecte.depot import enregistrer_collecte, pour_lot2
+from leypilot.collecte.depot import charger_cibles, pour_lot2
 from leypilot.collecte.sources.jorf import ConnecteurJORF
+from leypilot.collecte.tache_nuit import executer_connecteur
 
-for collecte in ConnecteurJORF(dossier_brut).recuperer(date.today() - timedelta(days=1)):
-    enregistrer_collecte(session, collecte)  # documents, changements, contrôle
+charger_cibles(session)  # premier démarrage seulement : remplit la table cible
+for connecteur in (ConnecteurJORF(dossier_brut), ...):
+    executer_connecteur(session, connecteur, depuis=date.today() - timedelta(days=1))
 session.commit()  # le lot 1 ne fait jamais de commit
 
 livraison = pour_lot2(session, dernier_id_traite)
@@ -50,11 +52,21 @@ python -m leypilot.collecte piste        # test de l'accès PISTE, le secret n'e
 | `secours.py` | Lignes sans formule : « à revoir », lues par le LLM de secours si disponible |
 | `comparaison_legi.py` | Écarts entre deux versions LEGI d'un article, confirmés par le JO |
 | `completude.py` | Contrôle de complétude (A1) |
-| `depot.py` | Enregistrement en base, versions, lecture pour le lot 2 |
+| `tache_nuit.py` | Un connecteur de la source à la base : table cible relue, erreurs et sources muettes tracées |
+| `depot.py` | Enregistrement en base, versions, table cible en base, lecture pour le lot 2 |
+| `corrections.py` | Correction humaine d'un changement « à revoir » (nouvelle ligne qui remplace l'ancienne) |
+| `indicateurs.py` | Taux de textes manqués, taux de faux positifs du filtre |
 | `vers_lot2.py` | Contrat 1 → 2 : `DocumentFiltre` et `ChangementDetecte` |
 | `config.py` | Réglages lus dans le `.env` (PISTE, dossier des fichiers bruts) |
 
 Tables (propriétaire P1, dans `leypilot/commun/modeles/collecte.py`) : `execution_collecte`, `document`, `cible`, `changement`. Pas de `mesure_id` dans `changement` : le lot 2 tient le lien dans `version_mesure`.
+
+## Pilotage
+
+- **La table `cible` fait foi.** Elle contient les articles, les subdivisions (CII dans l'article du CIR) et les mots-clés du filtre large. `charger_cibles` la remplit au premier démarrage, puis chaque collecte la relit (`lire_table_cible`) : ajouter, retirer ou périmer une ligne (`valide_du`, `valide_au`) change le filtrage dès la collecte suivante, sans toucher au code.
+- **Aucune source ne tombe en silence.** Une source qui lève une erreur laisse une exécution « echec » avec son message ; une source qui ne renvoie rien laisse une exécution « ecart ».
+- **Corrections.** Un humain corrige un changement « à revoir » avec `corriger_changement` : une nouvelle ligne (méthode « humain », `remplace_id`, `corrige_par`) est créée et part vers le lot 2 ; l'ancienne reste telle quelle et n'est plus transmise. Les règles mot pour mot s'appliquent aussi aux corrections.
+- **Indicateurs.** `taux_textes_manques` (textes attendus mais absents ÷ textes attendus, échecs comptés à part) et `taux_faux_positifs` (documents retenus sans aucun changement utile ÷ documents retenus). La méthode est détaillée dans `indicateurs.py`.
 
 ## Contrats avec les autres lots
 
@@ -86,8 +98,8 @@ Le test `test_format_attendu_par_entree_du_lot_2` s'exécute dès que `leypilot/
 
 ## Points ouverts
 
-- **À vérifier sur de vraies archives DILA** : les lecteurs JO et LEGI sont testés sur des archives reconstituées. Avant la mise en service, lancer `python -m leypilot.collecte jorf --fichier <archive>` et `… legi --fichier <archive>` sur des archives réelles (le site de la DILA n'est pas joignable depuis l'environnement de développement de Claude).
-- **Secours LLM** : branché sur `ServiceLLM` (prompt `s2_secours.v1`). Il ne s'active qu'une fois la requête au fournisseur écrite par Papy dans `ClientFournisseur` ; d'ici là, les lignes sans formule partent « à revoir » pour un humain.
+- **À vérifier sur de vraies archives DILA** : les lecteurs JO et LEGI sont testés sur des archives reconstituées. Avant la mise en service, lancer `python -m leypilot.collecte jorf --fichier <archive>` et `… legi --fichier <archive>` sur des archives réelles (le site de la DILA n'était pas joignable depuis l'environnement où ce code a été écrit).
+- **Secours LLM** : branché sur `ServiceLLM` (prompt `s2_secours.v1`), donc sur Groq dès que le `.env` contient `LLM_FOURNISSEUR=groq`, `LLM_MODELE=openai/gpt-oss-120b` et `LLM_CLE_API` (voir le README principal). Sans ces lignes, les lignes sans formule partent « à revoir » pour un humain.
 - **LEGI** : seul le CGI est relié à son identifiant (`LEGITEXT000006069577`) ; ajouter le LPF quand son identifiant sera vérifié. Une première version reçue sert de référence : la création d'un article n'est donc pas encore signalée.
 - **Source principale** : la répartition prévoit Légifrance via PISTE, le lot 1 propose les fichiers de la DILA (`docs/adr/0001-dila-source-principale.md`). Décision de groupe.
 - **Type `version_consolidee`** (LEGI) : absent de `entree.TypeTexte` ; ces documents ne partent pas encore vers le lot 2.

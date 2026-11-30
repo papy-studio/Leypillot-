@@ -74,7 +74,8 @@ def motif_changement_retenu(changement: Changement) -> str | None:
     """Pourquoi un changement ne part pas vers le lot 2 (``None`` s'il part)."""
     if changement.dispositif not in {"CIR", "CII", "JEI"}:
         return "aucun dispositif touché (hors cible)"
-    if changement.operation == Operation.NON_RECONNUE and changement.methode != Methode.LLM:
+    lue = changement.methode in (Methode.LLM, Methode.HUMAIN)
+    if changement.operation == Operation.NON_RECONNUE and not lue:
         return "ligne non reconnue, en attente d'une lecture humaine"
     return None
 

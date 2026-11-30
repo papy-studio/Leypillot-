@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from leypilot.collecte.cibles import CIBLES_ARTICLES
+from leypilot.collecte.cibles import est_cible
 from leypilot.collecte.textes import normaliser
 
 # ------------------------------------------------------------------ briques
@@ -291,7 +291,7 @@ def extraire_tout(texte: str) -> tuple[list[Operation], list[LigneSansFormule]]:
                 if not liste and contexte.article:
                     liste = [(None, contexte.article)]
                 liste = [(c or code, a) for c, a in liste]
-                dans_cible = [cle for cle in liste if cle in CIBLES_ARTICLES]
+                dans_cible = [cle for cle in liste if est_cible(*cle)]
                 article = (dans_cible or liste or [(None, None)])[0][1]
                 if dans_cible:
                     code = dans_cible[0][0]
@@ -336,7 +336,7 @@ def _ligne_sans_formule(
     liste = [(c or code, a) for c, a in tous_articles(corps)]
     if not liste and contexte.article and "«" in corps:
         liste = [(code, contexte.article)]
-    dans_cible = [cle for cle in liste if cle in CIBLES_ARTICLES]
+    dans_cible = [cle for cle in liste if est_cible(*cle)]
     if not dans_cible:
         return None
     return LigneSansFormule(

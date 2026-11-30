@@ -122,7 +122,7 @@ def test_rattachement_cii_par_la_subdivision():
 def test_un_texte_qui_touche_deux_dispositifs_donne_deux_changements():
     texte = normaliser(lire_corpus("lf2025.txt"))
     l80b = [c for c in changements_du_texte(1, texte) if c.article == "L. 80 B"]
-    assert sorted(c.dispositif for c in l80b) == ["CIR", "JEI"]
+    assert sorted(c.dispositif or "" for c in l80b) == ["CIR", "JEI"]
     assert all(c.coordination for c in l80b)  # « la référence » : simple renvoi
 
 

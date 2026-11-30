@@ -63,6 +63,7 @@ class ExecutionCollecte(Base):
     nb_attendus: Mapped[int | None] = mapped_column(Integer)
     nb_recus: Mapped[int | None] = mapped_column(Integer)
     nb_retenus: Mapped[int | None] = mapped_column(Integer)
+    nb_manquants: Mapped[int | None] = mapped_column(Integer)  # base du taux de textes manqués
     ecarts: Mapped[list[str]] = mapped_column(JSON, default=list)
     message: Mapped[str | None] = mapped_column(Text)
 
@@ -112,16 +113,31 @@ class Document(Base):
 
 
 class Cible(Base):
-    """Article (ou subdivision) surveillé, avec le dispositif qu'il porte."""
+    """Ce que le filtre surveille, avec le dispositif concerné. Trois sortes de lignes :
+
+    - ``article`` : un article d'un code (``code``, ``article``) ;
+    - ``subdivision`` : une partie d'article qui porte un autre dispositif (``article`` et
+      ``motif``, expression régulière cherchée dans la localisation et le passage) ;
+    - ``mot_cle`` : un mot-clé du filtre large des documents (``motif``).
+
+    Cette table fait foi : la collecte la relit à chaque passage (``depot.lire_table_cible``).
+    Une ligne n'est active qu'entre ``valide_du`` et ``valide_au`` (bornes facultatives).
+    """
 
     __tablename__ = "cible"
-    __table_args__ = (CheckConstraint("niveau IN ('coeur', 'connexe')", name="ck_cible_niveau"),)
+    __table_args__ = (
+        CheckConstraint("niveau IN ('coeur', 'connexe')", name="ck_cible_niveau"),
+        CheckConstraint(
+            "type_cible IN ('article', 'subdivision', 'mot_cle')", name="ck_cible_type"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    type_cible: Mapped[str] = mapped_column(String(12), default="article")
     dispositif: Mapped[str] = mapped_column(String(10), index=True)
-    code: Mapped[str] = mapped_column(String(200))
-    article: Mapped[str] = mapped_column(String(50))
-    subdivision: Mapped[str | None] = mapped_column(String(200))
+    code: Mapped[str | None] = mapped_column(String(200))
+    article: Mapped[str | None] = mapped_column(String(50))
+    motif: Mapped[str | None] = mapped_column(String(300))
     legi_id: Mapped[str | None] = mapped_column(String(30))
     niveau: Mapped[str] = mapped_column(String(10))
     confirme: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -156,6 +172,10 @@ class ChangementExtrait(Base):
     alinea_projet: Mapped[int | None] = mapped_column(Integer)
     statut: Mapped[Statut] = mapped_column(_enum(Statut, "statut_changement"), index=True)
     motifs: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # Correction humaine : la nouvelle ligne pointe vers celle qu'elle remplace. Elle reçoit
+    # un nouvel identifiant, donc le lot 2 la lit (il suit le dernier identifiant traité).
+    remplace_id: Mapped[int | None] = mapped_column(ForeignKey("changement.id"), index=True)
+    corrige_par: Mapped[str | None] = mapped_column(String(100))
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
 
     document: Mapped[Document] = relationship(back_populates="changements")

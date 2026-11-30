@@ -192,7 +192,7 @@ def corps_du_texte(contenu: ContenuArchive, texte: _Texte) -> str:
 def documents_et_controle(contenu: ContenuArchive, nom_archive: str) -> Collecte:
     """Documents du périmètre et contrôle de complétude de chaque numéro du JO."""
     ecarts: list[str] = []
-    attendus = recus = 0
+    attendus = recus = manquants = 0
     for numero, annonces in contenu.sommaires.items():
         du_numero = [t for t in contenu.textes.values() if t.num_parution == entier(numero)]
         rapport = controler_sommaire(
@@ -202,6 +202,7 @@ def documents_et_controle(contenu: ContenuArchive, nom_archive: str) -> Collecte
             [t.num_sequence for t in du_numero if t.num_sequence],
         )
         attendus, recus = attendus + rapport.attendus, recus + rapport.recus
+        manquants += rapport.manquants
         ecarts += [f"JO n° {numero} : {ecart}" for ecart in rapport.ecarts]
 
     documents = []
@@ -235,7 +236,7 @@ def documents_et_controle(contenu: ContenuArchive, nom_archive: str) -> Collecte
         source=Source.JORF,
         fichier=nom_archive,
         documents=documents,
-        controle=Rapport(attendus=attendus, recus=recus, ecarts=ecarts),
+        controle=Rapport(attendus=attendus, recus=recus, ecarts=ecarts, manquants=manquants),
         nb_lus=len(contenu.textes),
     )
 

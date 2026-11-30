@@ -56,6 +56,7 @@ def test_comparer_trouve_le_remplacement_et_le_dispositif():
     assert (changement.ancienne_valeur, changement.nouvelle_valeur) == ("30 %", "20 %")
     assert changement.dispositif == "CII"  # « k du II » dans la phrase
     assert changement.passage.texte.startswith("Le taux du crédit d'impôt est porté à 20 %")
+    assert changement.passage_precedent is not None
     assert changement.passage_precedent.document_id == 1
     assert comparer(2, CGI, "244 quater B", None, apres, "VIGUEUR") == []  # référence
 
@@ -163,7 +164,8 @@ def test_lecture_llm_verifiee_mot_pour_mot():
     assert changement.methode == Methode.LLM and changement.statut == Statut.A_REVOIR
     assert changement.motifs == [Motif.AUCUNE_FORMULE, Motif.EXTRACTION_LLM]
     assert changement.ancienne_valeur == "30 %"
-    assert vers_lot2.changement_detecte(9, changement)["a_revoir"] is True
+    detecte = vers_lot2.changement_detecte(9, changement)
+    assert detecte is not None and detecte["a_revoir"] is True
     assert (
         TEXTE_I_1521[changement.passage.debut : changement.passage.fin] == changement.passage.texte
     )

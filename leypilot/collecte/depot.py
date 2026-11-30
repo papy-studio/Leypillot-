@@ -14,15 +14,30 @@ Règles :
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from leypilot.collecte.cibles import CIBLES_ARTICLES, CIBLES_SUBDIVISIONS
+from leypilot.collecte.cibles import (
+    ARTICLES_INITIAUX,
+    CGI,
+    MOTS_CLES_INITIAUX,
+    SUBDIVISIONS_INITIALES,
+    CibleArticle,
+    TableCible,
+)
 from leypilot.collecte.comparaison_legi import comparer, confirmer
-from leypilot.collecte.schemas import Changement, Passage, changements_du_texte
+from leypilot.collecte.schemas import (
+    Changement,
+    Motif,
+    Operation,
+    Passage,
+    changements_du_texte,
+)
 from leypilot.collecte.sources.base import Collecte, DocumentBrut, Source
 from leypilot.collecte.vers_lot2 import (
     TYPES_LOT2,
@@ -166,6 +181,7 @@ def enregistrer_collecte(
     execution.nb_attendus = collecte.controle.attendus
     execution.nb_recus = collecte.controle.recus
     execution.nb_retenus = len(collecte.documents)
+    execution.nb_manquants = collecte.controle.manquants
     execution.ecarts = list(collecte.controle.ecarts) + resultat.ecarts
     execution.statut = "ok" if not execution.ecarts else "ecart"
     return resultat
@@ -208,27 +224,69 @@ def _json(valeurs: dict[str, Any]) -> dict[str, Any]:
 
 
 def charger_cibles(session: Session) -> int:
-    """Remplit la table ``cible`` au premier démarrage. Renvoie le nombre de lignes ajoutées."""
+    """Remplit la table ``cible`` au premier démarrage avec les valeurs initiales (articles,
+    subdivisions, mots-clés). Renvoie le nombre de lignes ajoutées ; 0 si la table est déjà
+    remplie (elle n'est alors jamais écrasée)."""
     if session.scalars(select(Cible).limit(1)).first() is not None:
         return 0
     lignes = [
-        Cible(dispositif=d, code=code, article=article, niveau=cible.niveau, confirme=True)
-        for (code, article), cible in CIBLES_ARTICLES.items()
+        Cible(
+            type_cible="article",
+            dispositif=d,
+            code=code,
+            article=article,
+            niveau=cible.niveau,
+            confirme=True,
+        )
+        for (code, article), cible in ARTICLES_INITIAUX.items()
         for d in cible.dispositifs
     ]
     lignes += [
         Cible(
+            type_cible="subdivision",
             dispositif=d,
-            code="code général des impôts",
+            code=CGI,
             article=article,
-            subdivision=motif.pattern,
+            motif=motif,
             niveau="coeur",
             confirme=True,
         )
-        for article, motif, d in CIBLES_SUBDIVISIONS
+        for article, motif, d in SUBDIVISIONS_INITIALES
+    ]
+    lignes += [
+        Cible(type_cible="mot_cle", dispositif=d, motif=motif, niveau="coeur", confirme=True)
+        for d, motif in MOTS_CLES_INITIAUX
     ]
     session.add_all(lignes)
     return len(lignes)
+
+
+def lire_table_cible(session: Session, jour: date | None = None) -> TableCible | None:
+    """La table ``cible`` telle qu'elle est en base, lignes valides au ``jour`` donné
+    (aujourd'hui par défaut). ``None`` si la table est vide."""
+    jour = jour or date.today()
+    lignes = [
+        ligne
+        for ligne in session.scalars(select(Cible).order_by(Cible.id))
+        if (ligne.valide_du is None or ligne.valide_du <= jour)
+        and (ligne.valide_au is None or ligne.valide_au >= jour)
+    ]
+    if not lignes:
+        return None
+    articles: dict[tuple[str, str], CibleArticle] = {}
+    subdivisions: list[tuple[str, re.Pattern[str], str]] = []
+    mots_cles: list[tuple[str, re.Pattern[str]]] = []
+    for ligne in lignes:
+        if ligne.type_cible == "article" and ligne.code and ligne.article:
+            cle = (ligne.code, ligne.article)
+            ancien = articles.get(cle)
+            dispositifs = (*(ancien.dispositifs if ancien else ()), ligne.dispositif)
+            articles[cle] = CibleArticle(tuple(dict.fromkeys(dispositifs)), ligne.niveau)
+        elif ligne.type_cible == "subdivision" and ligne.article and ligne.motif:
+            subdivisions.append((ligne.article, re.compile(ligne.motif), ligne.dispositif))
+        elif ligne.type_cible == "mot_cle" and ligne.motif:
+            mots_cles.append((ligne.dispositif, re.compile(ligne.motif, re.IGNORECASE)))
+    return TableCible(articles, tuple(subdivisions), tuple(mots_cles))
 
 
 def _brut(document: Document) -> DocumentBrut:
@@ -252,7 +310,7 @@ def _brut(document: Document) -> DocumentBrut:
 def _schema(ligne: ChangementExtrait) -> Changement:
     return Changement(
         document_id=ligne.document_id,
-        operation=ligne.operation,
+        operation=Operation(ligne.operation),
         code=ligne.code,
         article=ligne.article,
         localisation=ligne.localisation,
@@ -275,7 +333,7 @@ def _schema(ligne: ChangementExtrait) -> Changement:
         alinea_projet=ligne.alinea_projet,
         clauses_application=ligne.clauses_application,
         statut=ligne.statut,
-        motifs=ligne.motifs,
+        motifs=[Motif(m) for m in ligne.motifs],
     )
 
 
@@ -289,9 +347,16 @@ def pour_lot2(session: Session, apres_changement_id: int = 0) -> LivraisonLot2:
         .where(ChangementExtrait.id > apres_changement_id)
         .order_by(ChangementExtrait.id)
     )
+    remplaces = set(
+        session.scalars(
+            select(ChangementExtrait.remplace_id).where(ChangementExtrait.remplace_id.is_not(None))
+        )
+    )
     for ligne in lignes:
         changement, document = _schema(ligne), _brut(ligne.document)
         raison = motif_changement_retenu(changement) or motif_document_retenu(document)
+        if ligne.id in remplaces:
+            raison = "remplacé par une correction humaine (nouvelle ligne)"
         if raison:
             livraison.retenus.append((ligne.id, raison))
             continue

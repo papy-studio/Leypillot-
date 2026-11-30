@@ -32,6 +32,7 @@ class Rapport:
     attendus: int
     recus: int
     ecarts: list[str] = field(default_factory=list)
+    manquants: int = 0  # textes attendus mais absents : base du taux de textes manqués
 
     @property
     def complet(self) -> bool:
@@ -53,7 +54,8 @@ def controler_sommaire(
     if sequences:
         manquants = trous([1, *sequences]) if sequences[0] != 1 else trous(sequences)
         ecarts += [f"séquence manquante : {n}" for n in manquants]
-    return Rapport(attendus=len(annonces), recus=len(recus), ecarts=ecarts)
+    absents = sum(1 for ident in annonces if ident not in recus)
+    return Rapport(attendus=len(annonces), recus=len(recus), ecarts=ecarts, manquants=absents)
 
 
 def controler_numeros(numeros: Iterable[int], libelle: str = "numéro") -> Rapport:
@@ -65,4 +67,5 @@ def controler_numeros(numeros: Iterable[int], libelle: str = "numéro") -> Rappo
         attendus=attendus,
         recus=len(set(numeros)),
         ecarts=[f"{libelle} manquant : {n}" for n in manquants],
+        manquants=len(manquants),
     )

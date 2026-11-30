@@ -109,18 +109,19 @@ def lire_archive(chemin: Path) -> Collecte:
 
     # Contrôle limité aux textes qui portent au moins un amendement du périmètre.
     textes_suivis = {d.meta.get("texte_legislatif") for d in documents}
-    ecarts, attendus, recus = [], 0, 0
+    ecarts, attendus, recus, manquants = [], 0, 0, 0
     for (texte_ref, organe), liste in sorted(numeros.items(), key=lambda x: str(x[0])):
         if texte_ref not in textes_suivis:
             continue
         rapport = controler_numeros(liste, "amendement")
         attendus, recus = attendus + rapport.attendus, recus + rapport.recus
+        manquants += rapport.manquants
         ecarts += [f"{texte_ref} [{organe}] : {e}" for e in rapport.ecarts]
     return Collecte(
         source=Source.AN,
         fichier=chemin.name,
         documents=documents,
-        controle=Rapport(attendus=attendus, recus=recus, ecarts=ecarts),
+        controle=Rapport(attendus=attendus, recus=recus, ecarts=ecarts, manquants=manquants),
         nb_lus=lus,
     )
 

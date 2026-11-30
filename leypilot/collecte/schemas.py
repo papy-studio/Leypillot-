@@ -43,6 +43,7 @@ class Methode(StrEnum):
     REGEX = "regex"  # formules législatives
     LEGI = "legi"  # comparaison de deux versions LEGI
     LLM = "llm"  # extraction de secours
+    HUMAIN = "humain"  # correction d'un changement « à revoir » par un humain
 
 
 class Statut(StrEnum):

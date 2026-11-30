@@ -106,16 +106,17 @@ def lire_fichier(chemin: Path, session: str, texte: str | int) -> Collecte:
                 chemin_brut=chemin.name,
             )
         )
-    ecarts, attendus, recus = [], 0, 0
+    ecarts, attendus, recus, manquants = [], 0, 0, 0
     for partie, liste in sorted(numeros.items()):
         rapport = controler_numeros(liste, "amendement")
         attendus, recus = attendus + rapport.attendus, recus + rapport.recus
+        manquants += rapport.manquants
         ecarts += [f"partie {partie} : {e}" for e in rapport.ecarts]
     return Collecte(
         source=Source.SENAT,
         fichier=chemin.name,
         documents=documents,
-        controle=Rapport(attendus=attendus, recus=recus, ecarts=ecarts),
+        controle=Rapport(attendus=attendus, recus=recus, ecarts=ecarts, manquants=manquants),
         nb_lus=len(lignes),
     )
 

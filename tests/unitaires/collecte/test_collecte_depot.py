@@ -78,7 +78,8 @@ def test_execution_et_ecarts(session):
 
 
 def test_charger_cibles_une_seule_fois(session):
-    assert depot.charger_cibles(session) == 11
+    # 9 articles (L. 80 B compte pour CIR et JEI), 2 subdivisions du CII, 9 mots-clés.
+    assert depot.charger_cibles(session) == 20
     assert depot.charger_cibles(session) == 0
     assert session.scalars(select(Cible).where(Cible.dispositif == "CII")).all()
 
