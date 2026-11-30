@@ -80,6 +80,8 @@ pytest
 
 Les paramètres locaux se configurent dans `.env`, qui n'est pas versionné. Ne jamais placer de secret PISTE ou de clé d'API dans le code ou dans le dépôt. Les accès réseau aux sources officielles et le routage des alertes techniques doivent être configurés pour l'environnement de déploiement.
 
+Les migrations Alembic sont appliquées au démarrage du conteneur API. Pour activer la collecte, configurer `COLLECTE_ACTIVE=true` et au moins une cible Sénat dans `SENAT_CIBLES` au format `session:texte` (ajouter `:commission` pour une cible en commission). La collecte est planifiée à 06:00, heure `Europe/Paris` par défaut ; `COLLECTE_BUDGET_EXAMEN=true` ajoute le passage de 19:00. Ces options sont désactivées par défaut et la collecte nécessite les modules du lot P1.
+
 ## État de la plateforme
 
-La structure et l'API de base sont présentes. Les migrations Alembic des modèles de collecte, la planification quotidienne à 6 h (et à 19 h pendant l'examen du budget), ainsi que la configuration du réseau et des destinataires d'alertes restent à finaliser.
+Alembic et le planificateur sont configurés. L'activation opérationnelle de la collecte dépend de l'intégration du lot P1 et de la configuration de ses cibles ; l'accès réseau sortant aux sources officielles et les destinataires des alertes techniques restent à confirmer pour l'environnement de déploiement.
