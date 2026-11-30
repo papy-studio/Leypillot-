@@ -1,8 +1,28 @@
-.env
-.venv/
-node_modules/
+# Python
 __pycache__/
-.pytest_cache/
 *.py[cod]
+*.egg-info/
+.venv/
+venv/
+node_modules/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Secrets
+.env
+
+# Données brutes collectées
+donnees_brutes/
+
+# Front
 web/node_modules/
 web/dist/
+
+# Éditeurs et système
+.vscode/
+.idea/
+.DS_Store

@@ -1,1 +1,1 @@
-"""OpenFisca tax-benefit system package (P3)."""
+"""Paquet OpenFisca « leypilot » : paramètres YAML, formules CIR, CII, JEI (P3)."""

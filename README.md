@@ -1,57 +1,20 @@
 # Leypilot
 
-Leypilot est une plateforme de veille réglementaire destinée aux consultants. Elle vise à suivre les textes officiels, détecter les évolutions du CIR, du CII et de la JEI, évaluer leur impact pour les clients et aider les consultants à prioriser leurs actions.
+Leypilot est une plateforme de veille réglementaire pour les consultants. Elle suit les textes officiels, détecte les changements touchant le CIR, le CII et la JEI, évalue leurs effets pour les clients et aide les consultants à prioriser leurs actions.
 
-Le backend Python est organisé dans `leypilot/`. L'application React/PWA se trouve dans `web/`. Sur cette branche, le backend et les dossiers de plateforme sont encore en cours de construction ; le tableau de bord utilise des données de démonstration et ne constitue pas une analyse juridique ou fiscale.
+## Ce que fait l'outil
 
-## Démarrer l'interface
+1. Collecter les textes officiels et détecter les évolutions.
+2. Comprendre et suivre les mesures, en citant les sources.
+3. Cibler les clients concernés et calculer les impacts de façon déterministe.
+4. Alerter les consultants et proposer des actions.
+5. Enregistrer les décisions et leur historique.
 
-Prérequis : Node.js et npm.
+Les données de l'interface sont des exemples de démonstration ; elles ne constituent pas une analyse juridique ou fiscale.
 
-```powershell
-Set-Location .\web
-npm install
-npm run dev
-```
+## Architecture
 
-Pour vérifier l'interface :
-
-```powershell
-npm run lint
-npm run build
-```
-
-## Organisation du dépôt
-
-```text
-.
-├── docs/
-│   ├── adr/                  décisions d'architecture
-│   └── conception/           conception et besoins
-├── leypilot/
-│   ├── commun/               socle partagé et modèles
-│   │   ├── modeles/          modèles SQLAlchemy, un fichier par lot
-│   │   └── llm/              intégration LLM partagée
-│   ├── collecte/             collecte et détection (P1)
-│   ├── mesure/               suivi des mesures (P2)
-│   ├── calcul/               calcul des impacts (P3)
-│   ├── alertes/              alertes et actions (P4)
-│   ├── api/                  API FastAPI (P5)
-│   └── taches/               tâches planifiées (P5)
-├── migrations/               migrations de base de données (Alembic)
-├── openfisca_leypilot/       paramètres et formules (P3)
-├── web/                      interface React/PWA (P5)
-├── donnees_exemple/          jeux de données de démonstration
-└── tests/
-    ├── unitaires/            tests par lot
-    └── fil_rouge/            scénario de bout en bout
-```
-
-Les dossiers décrivent les responsabilités prévues ; leur présence ne signifie pas que tous les lots ou services sont déjà implémentés.
-
-## Répartition des lots
-
-| Lot | Responsabilité | Dossiers principaux |
+| Lot | Responsabilité | Dossiers |
 |---|---|---|
 | P1 | Collecter les textes et détecter les changements | `leypilot/collecte/` |
 | P2 | Comprendre et suivre les mesures | `leypilot/mesure/`, `leypilot/commun/llm/` |
@@ -61,6 +24,62 @@ Les dossiers décrivent les responsabilités prévues ; leur présence ne signif
 
 Chaque lot est responsable de l'écriture de ses tables ; les autres lots les lisent via PostgreSQL.
 
-## État du socle P5
+```text
+.
+├── .github/workflows/       intégration continue
+├── docs/                    conception et décisions d'architecture
+├── leypilot/
+│   ├── commun/              configuration, base, modèles et intégration LLM
+│   ├── collecte/            collecte et détection (P1)
+│   ├── mesure/              suivi des mesures (P2)
+│   ├── calcul/              calcul des impacts (P3)
+│   ├── alertes/             alertes et actions (P4)
+│   ├── api/                 API FastAPI (P5)
+│   └── taches/              tâches planifiées (P5)
+├── migrations/              migrations Alembic (P5)
+├── openfisca_leypilot/      calculs et paramètres (P3)
+├── web/                     interface React/PWA (P5)
+├── donnees_exemple/         jeux de données
+└── tests/                   tests unitaires et fil rouge
+```
 
-La structure des paquets est en place, mais la configuration de déploiement et les services de plateforme restent à mettre en œuvre : base et migrations Alembic, planification des tâches, accès réseau aux sources officielles, gestion du secret PISTE et destinataires des alertes techniques. Aucun secret ne doit être ajouté au dépôt ; utiliser une configuration locale ignorée par Git ou un gestionnaire de secrets.
+Le backend est dans `leypilot/` ; l'interface React/PWA est dans `web/`. Les dossiers indiquent les responsabilités du projet, mais tous les lots et services ne sont pas nécessairement déployables sur chaque branche.
+
+## Démarrage
+
+Prérequis : Git, Docker et Docker Compose. Python 3.12 et Node.js sont nécessaires pour le développement local.
+
+```powershell
+git clone https://github.com/papy-studio/Leypillot-.git
+Set-Location .\Leypillot-
+Copy-Item .env.example .env
+docker compose up --build
+```
+
+L'API répond sur `http://localhost:8000` et sa documentation sur `http://localhost:8000/docs`.
+
+Pour lancer l'interface séparément :
+
+```powershell
+Set-Location .\web
+npm install
+npm run dev
+```
+
+Pour installer les dépendances Python et lancer les vérifications :
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+ruff check .
+pytest
+```
+
+## Configuration et sécurité
+
+Les paramètres locaux se configurent dans `.env`, qui n'est pas versionné. Ne jamais placer de secret PISTE ou de clé d'API dans le code ou dans le dépôt. Les accès réseau aux sources officielles et le routage des alertes techniques doivent être configurés pour l'environnement de déploiement.
+
+## État de la plateforme
+
+La structure et l'API de base sont présentes. Les migrations Alembic des modèles de collecte, la planification quotidienne à 6 h (et à 19 h pendant l'examen du budget), ainsi que la configuration du réseau et des destinataires d'alertes restent à finaliser.
