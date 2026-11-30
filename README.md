@@ -13,7 +13,7 @@ Copilote de veille réglementaire pour les consultants. Leypilot surveille les t
 ## Principes
 
 - **Le LLM ne produit jamais un montant.** Tous les montants viennent du moteur de calcul.
-- **Pas de GPU.** Le LLM est appelé par API (Mistral, Claude en secours).
+- **Pas de GPU.** Le LLM est appelé par API (Grok).
 - **Pas d'e-mail.** Les alertes passent par l'application (notifications Web Push).
 - **Sources officielles d'abord.** Chaque résumé cite le passage du texte dont il vient.
 
