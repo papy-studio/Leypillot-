@@ -2,7 +2,7 @@
 # Chaque valeur a une date d'effet et une source.
 # ATTENTION : valeurs d'exemple du fil rouge. Vérifie chacune sur Légifrance
 # avant de t'en servir pour de vrai.
-# Les noms (taux, plafond_depenses, seuil_effectif_pme) sont ceux que P2 doit
+# Les noms (taux, plafond_depenses, seuil_effectif_pme...) sont ceux que P2 doit
 # mettre dans le champ « parametre » d'une mesure.
 
 taux:
@@ -22,3 +22,15 @@ seuil_effectif_pme:
   reference: https://eur-lex.europa.eu/eli/reg/2014/651/oj  # annexe I, à vérifier avec l'expert
   valeurs:
     "2013-01-01": 250
+
+seuil_ca_pme:
+  description: Chiffre d'affaires annuel à partir duquel l'entreprise n'est plus une PME (euros)
+  reference: https://eur-lex.europa.eu/eli/reg/2014/651/oj  # annexe I ; même chiffre au CGI art. 44 sexies-0 A
+  valeurs:
+    "2013-01-01": 50000000
+
+seuil_bilan_pme:
+  description: Total du bilan à partir duquel l'entreprise n'est plus une PME (euros)
+  reference: https://eur-lex.europa.eu/eli/reg/2014/651/oj  # annexe I ; même chiffre au CGI art. 44 sexies-0 A
+  valeurs:
+    "2013-01-01": 43000000

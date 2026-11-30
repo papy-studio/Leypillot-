@@ -59,6 +59,7 @@ def test_bug1_mesure_sur_le_plafond():
 def test_parametre_inconnu():
     resultat = simuler(mesure=variante(parametre="taux du CII"))
     assert resultat.statut == "impossible"
+    assert resultat.motif is not None
     assert "Paramètre inconnu" in resultat.motif
 
 
@@ -68,9 +69,9 @@ def test_bug2_cir_pas_encore_gere():
     assert resultat.ecart is None
 
 
-def test_bug3_grande_entreprise_sans_cii():
-    resultat = simuler(entrees={"effectif": 5000, "depenses_innovation": 400000})
-    assert resultat.aide_loi_actuelle == 0
+def test_bug3_grande_entreprise_non_concernee():
+    resultat = simuler(entrees={**CLIENT["entrees"], "effectif": 5000})
+    assert resultat.statut == "non_concerne"
     assert resultat.ecart == 0
 
 
@@ -107,8 +108,33 @@ def test_date_estimee_donne_un_chiffrage_provisoire():
 def test_profil_incomplet():
     resultat = simuler(entrees={"effectif": 40})
     assert resultat.statut == "impossible"
-    assert resultat.champs_manquants == ["depenses_innovation"]
+    assert resultat.champs_manquants == ["depenses_innovation", "chiffre_affaires"]
 
 
 def test_avant_la_date_effet_pas_d_ecart():
     assert simuler(exercice=2025).ecart == 0
+
+
+def test_deux_clients_identiques_ont_des_empreintes_differentes():
+    entrees = CLIENT["entrees"]
+    premier = simuler_mesure(101, entrees, MESURE, 2026)
+    second = simuler_mesure(202, entrees, MESURE, 2026)
+    assert premier.empreinte != second.empreinte
+
+
+def test_ancienne_valeur_differente_du_yaml_a_verifier():
+    resultat = simuler(mesure=variante(ancienne_valeur="0.25"))
+    assert resultat.statut == "a_verifier"
+    assert resultat.motif is not None
+    assert "0.25" in resultat.motif
+    assert resultat.ecart == Decimal("40000.00")  # chiffré quand même, pour l'expert
+
+
+def test_chiffre_affaires_trop_grand_non_concerne():
+    resultat = simuler(entrees={**CLIENT["entrees"], "chiffre_affaires": 60000000})
+    assert resultat.statut == "non_concerne"
+
+
+def test_gros_chiffre_affaires_mais_petit_bilan_reste_pme():
+    entrees = {**CLIENT["entrees"], "chiffre_affaires": 60000000, "total_bilan": 30000000}
+    assert simuler(entrees=entrees).statut == "ok"

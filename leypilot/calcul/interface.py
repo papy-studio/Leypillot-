@@ -45,8 +45,8 @@ class ResultatSimulation(BaseModel):
     aide_loi_actuelle: Decimal | None
     aide_reforme: Decimal | None
     ecart: Decimal | None
-    statut: str  # "ok" | "en_attente" | "impossible"
-    motif: str | None = None  # pourquoi "en_attente" ou "impossible"
+    statut: str  # "ok" | "a_verifier" | "non_concerne" | "en_attente" | "impossible"
+    motif: str | None = None  # pourquoi le statut n'est pas "ok"
     provisoire: bool = False  # True si la date d'effet est estimée
     champs_manquants: list[str] = []
     trace_loi_actuelle: list[EtapeTrace] = []

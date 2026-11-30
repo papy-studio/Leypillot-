@@ -6,6 +6,7 @@
     "exercice": 2026,
     "entrees": {
       "effectif": 40,
+      "chiffre_affaires": 8000000,
       "depenses_innovation": 400000
     }
   },
