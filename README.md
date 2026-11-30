@@ -1,6 +1,6 @@
 # LEYPILOT
 
-Interface frontend de veille réglementaire pour les consultants Leyton. Le dépôt ne contient pas de backend ; les exemples du tableau de bord sont des données de démonstration isolées des composants.
+Interface frontend de veille réglementaire pour les consultants Leyton.les exemples du tableau de bord sont des données de démonstration isolées des composants.
 
 ## Démarrage local
 
