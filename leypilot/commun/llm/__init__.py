@@ -1,4 +1,4 @@
-"""Couche LLM partagée (P2).
+"""Couche LLM partagee (P2).
 
 Interface unique pour tous les lots : prompts versionnés, cache, validation
 JSON par Pydantic et filtre anti-montant. Le fournisseur n'est pas encore
