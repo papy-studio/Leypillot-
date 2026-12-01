@@ -157,3 +157,32 @@ def test_bofip_lit_les_series_suivies(tmp_path):
     assert doc.identifiant == "BOI-BIC-RICI-10-10-45-20"
     assert doc.texte == "Le taux du crédit d'impôt innovation est de 20 %."
     assert doc.type_texte == TypeTexte.DOCTRINE
+
+
+def test_un_amendement_rectifie_garde_son_identite():
+    """Vu dans le vrai fichier du Sénat : « I-74 rect. sexies » est le même amendement que
+    « I-74 », dans une nouvelle version."""
+    from leypilot.collecte.sources.base import numero_de_base
+
+    assert numero_de_base("I-74 rect. sexies") == "I-74"
+    assert numero_de_base("I-11 rect.") == "I-11"
+    assert numero_de_base("I-2211 (Rect)") == "I-2211"
+    assert numero_de_base("CF1411") == "CF1411"
+
+
+def test_jorf_ne_controle_que_l_archive_de_la_nuit(tmp_path):
+    """Vu dans les vraies archives : le soir, la DILA republie une partie du JO du jour et
+    d'anciens JO. Seule l'archive de la nuit (avant 6 h) porte le JO complet."""
+    archive = fabriquer_archive_jorf(tmp_path, oublier_decret=True)
+    soir = archive.with_name("JORF_20250215-213442.tar.gz")
+    archive.rename(soir)
+    collecte = jorf.lire_fichier(soir)
+    assert collecte.controle.complet and collecte.controle.attendus == 0
+    assert [d.identifiant for d in collecte.documents] == [LOI]
+
+
+def test_jorf_ignore_un_ancien_texte_republie(tmp_path):
+    archive = fabriquer_archive_jorf(tmp_path)
+    plus_tard = archive.with_name("JORF_20260601-003012.tar.gz")  # loi du 15/02/2025
+    archive.rename(plus_tard)
+    assert jorf.lire_fichier(plus_tard).documents == []

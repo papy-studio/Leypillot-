@@ -26,7 +26,7 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from leypilot.collecte.cibles import dans_perimetre
@@ -51,6 +51,8 @@ from leypilot.collecte.textes import normaliser
 
 URL_JORF = "https://echanges.dila.gouv.fr/OPENDATA/JORF/"
 URL_LEGIFRANCE = "https://www.legifrance.gouv.fr/jorf/id/{}"
+
+ANCIENNETE_MAX = 31  # jours : au-delà, un texte d'une archive est une ancienne publication
 
 NATURES: dict[str, TypeTexte] = {
     "LOI": TypeTexte.LOI,
@@ -93,8 +95,9 @@ class _Article:
 class ContenuArchive:
     """Ce qu'une archive DILA contient, une fois lu."""
 
-    sommaires: dict[str, list[str]] = field(default_factory=dict)  # n° de JO -> JORFTEXT
-    dates_jo: dict[str, date | None] = field(default_factory=dict)
+    # (n° de JO, date de publication) -> JORFTEXT annoncés. La date fait partie de la clé :
+    # les archives du soir republient d'anciens JO, et un n° revient chaque année.
+    sommaires: dict[tuple[str, date | None], list[str]] = field(default_factory=dict)
     textes: dict[str, _Texte] = field(default_factory=dict)
     articles: dict[str, _Article] = field(default_factory=dict)
     sections: dict[str, list[str]] = field(default_factory=dict)  # JORFSCTA -> enfants
@@ -123,12 +126,12 @@ def lire_archive(chemin: Path) -> ContenuArchive:
             identifiant = premier(racine, "ID") or Path(membre.name).stem
             if identifiant.startswith("JORFCONT"):
                 numero = (premier(racine, "NUM") or "").lstrip("0") or identifiant
-                contenu.sommaires[numero] = [
+                cle = (numero, jour(premier(racine, "DATE_PUBLI")))
+                contenu.sommaires[cle] = [
                     element.get("idtxt", "")
                     for element in racine.iter()
                     if local(element.tag) == "LIEN_TXT" and element.get("idtxt")
                 ]
-                contenu.dates_jo[numero] = jour(premier(racine, "DATE_PUBLI"))
             elif identifiant.startswith("JORFTEXT"):
                 texte = contenu.textes.setdefault(identifiant, _Texte(identifiant))
                 if "/struct/" in membre.name or local(racine.tag) == "TEXTELR":
@@ -148,7 +151,14 @@ def lire_archive(chemin: Path) -> ContenuArchive:
                 parent = next(
                     (e.get("cid") for e in racine.iter() if local(e.tag) == "TEXTE"), None
                 )
-                bloc = next((e for e in racine.iter() if local(e.tag) == "CONTENU"), None)
+                # Le contenu est dans BLOC_TEXTUEL/CONTENU ; un premier CONTENU, vide, se
+                # trouve dans SM (sommaire de l'article) : ne pas le prendre.
+                textuel = next((e for e in racine.iter() if local(e.tag) == "BLOC_TEXTUEL"), None)
+                bloc = (
+                    next((e for e in textuel.iter() if local(e.tag) == "CONTENU"), None)
+                    if textuel is not None
+                    else None
+                )
                 contenu.articles[identifiant] = _Article(
                     identifiant, parent, premier(racine, "NUM"), contenu_html(bloc)
                 )
@@ -189,12 +199,43 @@ def corps_du_texte(contenu: ContenuArchive, texte: _Texte) -> str:
     return normaliser("\n".join(morceaux))
 
 
+HEURE_ARCHIVE_DE_NUIT = 6  # l'archive qui publie le JO du jour sort vers 0 h 30
+
+
+def date_archive(nom_archive: str) -> tuple[date, int] | None:
+    """Date et heure portées par le nom de l'archive (``JORF_AAAAMMJJ-HHMMSS``)."""
+    trouve = re.search(r"_(\d{8})-(\d{2})\d{4}", nom_archive)
+    if not trouve:
+        return None
+    return datetime.strptime(trouve.group(1), "%Y%m%d").date(), int(trouve.group(2))
+
+
 def documents_et_controle(contenu: ContenuArchive, nom_archive: str) -> Collecte:
-    """Documents du périmètre et contrôle de complétude de chaque numéro du JO."""
+    """Documents du périmètre et contrôle de complétude du JO publié dans l'archive.
+
+    Ce que les vraies archives ont appris (test du 1er décembre 2026) :
+
+    - l'archive de la nuit (vers 0 h 30) contient le JO du jour, complet : c'est le seul
+      sommaire contrôlé (archive d'avant 6 h, sommaire daté du jour de l'archive) ;
+    - les autres archives (en journée, le soir) republient le JO du jour en partie (57 de
+      ses 80 textes le soir du 1er décembre), d'anciens JO et d'anciens textes mis à jour,
+      jusqu'à 2016 : leurs sommaires ne sont pas contrôlés, et un texte publié
+      il y a plus de ``ANCIENNETE_MAX`` jours est compté mais pas retenu, pour ne pas
+      renvoyer au lot 2 une vieille loi comme si elle venait de paraître.
+    """
+    datation = date_archive(nom_archive)
+    jour_archive = datation[0] if datation else None
+    archive_de_nuit = datation is None or datation[1] < HEURE_ARCHIVE_DE_NUIT
     ecarts: list[str] = []
     attendus = recus = manquants = 0
-    for numero, annonces in contenu.sommaires.items():
-        du_numero = [t for t in contenu.textes.values() if t.num_parution == entier(numero)]
+    for (numero, date_jo), annonces in contenu.sommaires.items():
+        if not archive_de_nuit or (jour_archive is not None and date_jo != jour_archive):
+            continue  # JO republié : il a été contrôlé dans l'archive de la nuit où il a paru
+        du_numero = [
+            t
+            for t in contenu.textes.values()
+            if t.num_parution == entier(numero) and (date_jo is None or t.date_publi == date_jo)
+        ]
         rapport = controler_sommaire(
             annonces,
             [t.identifiant for t in contenu.textes.values() if t.identifiant in annonces]
@@ -207,6 +248,12 @@ def documents_et_controle(contenu: ContenuArchive, nom_archive: str) -> Collecte
 
     documents = []
     for texte in contenu.textes.values():
+        if (
+            jour_archive is not None
+            and texte.date_publi is not None
+            and (jour_archive - texte.date_publi).days > ANCIENNETE_MAX
+        ):
+            continue  # ancien texte republié (mise à jour technique de la DILA)
         corps = corps_du_texte(contenu, texte)
         if not dans_perimetre(texte.titre, corps):
             continue

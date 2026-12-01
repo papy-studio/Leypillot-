@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date
@@ -115,6 +116,15 @@ def telecharger(client: httpx.Client, url: str, destination: Path) -> Path:
 # Proposition à valider avec la personne 2.
 _SORTS_ADOPTION = ("adopt",)
 _SORTS_REJET = ("rejet", "tomb", "retir", "non soutenu", "irrecevable", "non retenu")
+
+
+_RECTIFICATION = re.compile(r"\s*(?:\(\s*rect[^)]*\)|rect\..*)$", re.IGNORECASE)
+
+
+def numero_de_base(numero: str) -> str:
+    """« I-74 rect. sexies » → « I-74 » : un amendement rectifié garde son identité, il
+    devient une nouvelle version du même document (vu dans le vrai fichier du Sénat)."""
+    return _RECTIFICATION.sub("", numero).strip()
 
 
 def date_de_l_etape(etape: str | None, depot: date | None, sort: date | None) -> date | None:

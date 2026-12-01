@@ -36,14 +36,24 @@ def normaliser(texte: str) -> str:
 
 
 _BALISES_LIGNE = re.compile(r"<\s*(?:br\s*/?|/p|/div|/li|/tr|/h\d)\s*>", re.IGNORECASE)
+# Balises dans le fil d'une phrase : « 1<sup>er</sup> » doit donner « 1er », pas « 1 er ».
+_BALISES_EN_LIGNE = re.compile(
+    r"<\s*/?\s*(?:sup|sub|span|a|em|strong|i|b|u|font)(?:\s[^>]*)?>", re.IGNORECASE
+)
 _BALISES = re.compile(r"<[^>]+>")
 
 
 def texte_brut(fragment: str | None) -> str:
-    """HTML vers texte : les fins de paragraphe deviennent des retours à la ligne."""
+    """HTML vers texte : les fins de paragraphe deviennent des retours à la ligne.
+
+    Les retours à la ligne bruts du HTML ne comptent pas (le HTML de la DILA en met au
+    milieu des phrases) : seuls ``<br>`` et les fins de bloc en créent.
+    """
     if not fragment:
         return ""
-    texte = _BALISES_LIGNE.sub("\n", fragment)
+    texte = re.sub(r"\s*\n\s*", " ", fragment)
+    texte = _BALISES_EN_LIGNE.sub("", texte)
+    texte = _BALISES_LIGNE.sub("\n", texte)
     texte = html.unescape(_BALISES.sub(" ", texte))
     return normaliser(texte)
 

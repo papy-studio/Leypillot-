@@ -45,6 +45,11 @@ CODES = {"LEGITEXT000006069577": CGI}
 ETATS_ACTUELS = {"VIGUEUR", "VIGUEUR_DIFF", "ABROGE", "ABROGE_DIFF"}
 ETATS_ABROGES = {"ABROGE", "ABROGE_DIFF"}
 
+# Lien vers le texte qui a modifié, créé ou abrogé l'article. Vu dans une vraie archive :
+# <LIEN cidtexte="JORFTEXT…" sens="cible" typelien="MODIFIE">LOI n°2026-103 … art. 42</LIEN>
+# (les nombreux liens typelien="CITATION" sont ignorés).
+LIENS_MODIFICATEURS = ("MODIFI", "CREAT", "ABROG")
+
 
 @dataclass
 class ArticleLegi:
@@ -73,7 +78,7 @@ def lire_article(racine: ET.Element, chemin: str) -> ArticleLegi | None:
     liens = [
         dict(e.attrib)
         for e in racine.iter()
-        if local(e.tag) == "LIEN" and e.get("typelien") == "MODIFIE" and e.get("sens") == "source"
+        if local(e.tag) == "LIEN" and (e.get("typelien") or "").startswith(LIENS_MODIFICATEURS)
     ]
     return ArticleLegi(
         legiarti=premier(racine, "ID") or Path(chemin).stem,

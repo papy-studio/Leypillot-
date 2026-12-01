@@ -30,6 +30,7 @@ from leypilot.collecte.sources.base import (
     client_http,
     date_de_l_etape,
     etape_depuis_sort,
+    numero_de_base,
     telecharger,
 )
 from leypilot.collecte.textes import normaliser, texte_brut
@@ -85,7 +86,7 @@ def document_amendement(donnees: dict[str, Any]) -> DocumentBrut:
             "article": division.get("articleDesignation"),
             "date_depot": depot,
         },
-        numero_amendement=str(numero) if numero else None,
+        numero_amendement=numero_de_base(str(numero)) if numero else None,
         etape=etape,
     )
 

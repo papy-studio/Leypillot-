@@ -30,6 +30,7 @@ from leypilot.collecte.sources.base import (
     client_http,
     date_de_l_etape,
     etape_depuis_sort,
+    numero_de_base,
     telecharger,
 )
 from leypilot.collecte.textes import normaliser, texte_brut
@@ -73,6 +74,7 @@ def lire_fichier(chemin: Path, session: str, texte: str | int) -> Collecte:
     lignes = lignes_csv(chemin.read_bytes())
     for ligne in lignes:
         numero = ligne.get("Numéro", "")
+        base = numero_de_base(numero)
         if trouve := NUMERO.match(numero):
             numeros[trouve["partie"] or "-"].append(int(trouve["n"]))
         dispositif, objet = texte_brut(ligne.get("Dispositif")), texte_brut(ligne.get("Objet"))
@@ -84,7 +86,7 @@ def lire_fichier(chemin: Path, session: str, texte: str | int) -> Collecte:
         documents.append(
             DocumentBrut(
                 source=Source.SENAT,
-                identifiant=f"{session}/{texte}/{numero}",
+                identifiant=f"{session}/{texte}/{base}",
                 nature="AMENDEMENT",
                 type_texte=TypeTexte.AMENDEMENT,
                 titre=f"Amendement n° {numero}",
@@ -100,8 +102,9 @@ def lire_fichier(chemin: Path, session: str, texte: str | int) -> Collecte:
                     "article": ligne.get("Subdivision"),
                     "auteur": ligne.get("Auteur"),
                     "date_depot": depot,
+                    "numero_complet": numero,
                 },
-                numero_amendement=numero,
+                numero_amendement=base,
                 etape=etape,
                 chemin_brut=chemin.name,
             )

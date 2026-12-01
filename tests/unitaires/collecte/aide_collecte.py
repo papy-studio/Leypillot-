@@ -171,7 +171,7 @@ def article_legi(
     legiarti: str, num: str, etat: str, debut: str, contenu: str, modificateur: str | None = None
 ) -> str:
     lien = (
-        f'<LIEN cidtexte="{modificateur}" sens="source" typelien="MODIFIE" naturetexte="LOI">'
+        f'<LIEN cidtexte="{modificateur}" sens="cible" typelien="MODIFIE" naturetexte="LOI">'
         "LOI - art. 56</LIEN>"
         if modificateur
         else ""
