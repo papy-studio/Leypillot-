@@ -3,7 +3,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
-  Check,
   ChevronDown,
   CircleAlert,
   Clock3,
@@ -26,6 +25,12 @@ const moneyFormat = new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 0,
 });
 const numberFormat = new Intl.NumberFormat("fr-FR");
+const dateFormat = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+const metricOrder = ["urgent", "impact", "texts", "changes", "reforms", "clients"];
 
 const metricIcons = {
   texts: FileText,
@@ -35,6 +40,17 @@ const metricIcons = {
   clients: UsersRound,
   impact: Target,
 };
+
+// En production, ces montants viennent d’OpenFisca via l’API ; l’interface ne les calcule jamais.
+const priorityActions = [
+  {
+    client: "Client B",
+    change: "Taux du CII : 30 % → 20 %",
+    amount: 40000,
+    deadline: "6 semaines",
+    priority: "Urgent",
+  },
+];
 
 function formatMetric(metric) {
   return metric.kind === "currency"
@@ -53,7 +69,6 @@ function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [period, setPeriod] = useState("6 mois");
-  const [noticeVisible, setNoticeVisible] = useState(true);
   const { search = "" } = useOutletContext();
 
   useEffect(() => {
@@ -119,46 +134,80 @@ function DashboardPage() {
   }
   if (!dashboard) return null;
 
+  const today = new Date();
+  const orderedMetrics = [...dashboard.metrics].sort(
+    (first, second) => metricOrder.indexOf(first.id) - metricOrder.indexOf(second.id),
+  );
+
   return (
     <div className="dashboard-page">
-      <div className="page-heading dashboard-heading">
+      <header className="page-heading dashboard-heading">
         <div>
-          <span className="eyebrow"><span className="eyebrow-mark" /> VOTRE ESPACE CONSULTANT</span>
-          <h1>Bonjour {dashboard.consultant.name} <span className="greeting-wave">👋</span></h1>
+          <h1>Bonjour {dashboard.consultant.name}</h1>
           <p>Voici les évolutions réglementaires à suivre pour votre portefeuille.</p>
         </div>
-        <div className="date-filter" aria-label="Date du tableau de bord">
+        <div className="page-meta">
+          <time className="date-filter" dateTime={today.toISOString()}>
           <CalendarDays size={16} />
-          <span>25 novembre 2026</span>
+            <span>{dateFormat.format(today)}</span>
+          </time>
+          <span className="demo-badge">Données de démonstration</span>
         </div>
-      </div>
-
-      {noticeVisible && (
-        <div className="dashboard-notice">
-          <Info size={15} />
-          <span>Les indicateurs présentés sont des données de démonstration.</span>
-          <button aria-label="Masquer l’information" onClick={() => setNoticeVisible(false)}><Check size={14} /></button>
-        </div>
-      )}
+      </header>
 
       {error && <div className="inline-error" role="status">{error}</div>}
 
       <section className="metric-grid" aria-label="Indicateurs clés">
-        {dashboard.metrics.map((metric) => {
+        {orderedMetrics.map((metric) => {
           const Icon = metricIcons[metric.id];
+          const isTrend = /^\+\d/.test(metric.change);
           return (
             <article className={`metric-card metric-${metric.id}`} key={metric.id}>
-              <div className="metric-card-top">
-                <span className={`metric-icon metric-icon-${metric.id}`}><Icon size={18} strokeWidth={1.8} /></span>
-                <span className={`metric-trend${metric.tone === "urgent" ? " trend-alert" : ""}`}>
-                  <ArrowUpRight size={13} /> {metric.change}
-                </span>
+              <div className="metric-heading">
+                <span className="metric-icon"><Icon size={18} strokeWidth={1.8} /></span>
+                <p>{metric.label}</p>
               </div>
-              <p>{metric.label}</p>
               <strong>{formatMetric(metric)}</strong>
+              <span className={`metric-note${metric.tone === "urgent" ? " metric-note-urgent" : ""}`}>
+                {isTrend && <ArrowUpRight size={14} aria-hidden="true" />}
+                {metric.change}
+              </span>
             </article>
           );
         })}
+      </section>
+
+      <section className="panel priority-actions-panel" aria-labelledby="priority-actions-title">
+        <div className="panel-heading">
+          <div>
+            <h2 id="priority-actions-title">Actions prioritaires</h2>
+            <p>Échéances et montants à examiner</p>
+          </div>
+        </div>
+        <div className="priority-table-wrap">
+          <table className="priority-table">
+            <thead>
+              <tr>
+                <th scope="col">Client</th>
+                <th scope="col">Changement</th>
+                <th scope="col">Montant en jeu</th>
+                <th scope="col">Échéance</th>
+                <th scope="col">Priorité</th>
+              </tr>
+            </thead>
+            <tbody>
+              {priorityActions.map((action) => (
+                <tr key={action.client}>
+                  <td data-label="Client">{action.client}</td>
+                  <td data-label="Changement">{action.change}</td>
+                  <td data-label="Montant en jeu" className="numeric-value">{moneyFormat.format(action.amount)}</td>
+                  <td data-label="Échéance">{action.deadline}</td>
+                  <td data-label="Priorité"><span className="priority-badge">{action.priority}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section className="dashboard-grid">
@@ -294,10 +343,6 @@ function DashboardPage() {
         </div>
       </section>
 
-      <footer className="dashboard-footer">
-        <span>LEYpilot · Espace consultant Leyton</span>
-        <span>Données de démonstration — les prévisions sont indicatives.</span>
-      </footer>
     </div>
   );
 }

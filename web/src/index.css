@@ -1,3 +1,3 @@
-html { min-width: 320px; min-height: 100%; background: #061321; }
+html { min-width: 320px; min-height: 100%; background: var(--color-canvas, #0c1219); }
 body { min-width: 320px; min-height: 100vh; }
 #root { min-height: 100vh; }

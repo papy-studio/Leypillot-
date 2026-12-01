@@ -16,20 +16,28 @@ const routeTitles = {
   "/profil": "Mon profil",
 };
 
-function Header({ onMenuClick, search, searchRef, onSearchChange, onNotificationsClick }) {
+function Header({ menuButtonRef, mobileMenuOpen, onMenuClick, search, searchRef, onSearchChange, onNotificationsClick }) {
   const { pathname } = useLocation();
+  const unreadCount = 4;
 
   return (
     <header className="topbar">
       <div className="topbar-left">
-        <button className="menu-toggle" onClick={onMenuClick} aria-label="Ouvrir le menu">
+        <button
+          ref={menuButtonRef}
+          className="menu-toggle"
+          onClick={onMenuClick}
+          aria-label="Ouvrir le menu"
+          aria-expanded={mobileMenuOpen}
+          aria-controls="primary-navigation"
+        >
           <Menu size={20} />
         </button>
-        <div className="breadcrumbs">
+        <nav className="breadcrumbs" aria-label="Fil d’Ariane">
           <span className="breadcrumb-home">Leypilot</span>
           <span className="breadcrumb-slash">/</span>
           <strong>{routeTitles[pathname] || "Espace consultant"}</strong>
-        </div>
+        </nav>
       </div>
       <div className="topbar-tools">
         <label className="global-search">
@@ -39,17 +47,24 @@ function Header({ onMenuClick, search, searchRef, onSearchChange, onNotification
             type="search"
             aria-label="Rechercher dans le tableau de bord"
             placeholder="Rechercher un client, un texte..."
+            aria-keyshortcuts="Control+K Meta+K"
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
           />
           <kbd>⌘ K</kbd>
         </label>
-        <button className="header-icon-button notification-button" onClick={onNotificationsClick} aria-label="Voir les alertes, 4 non lues">
+        <button
+          className="header-icon-button notification-button"
+          onClick={onNotificationsClick}
+          aria-label={unreadCount > 0 ? `Voir les alertes, ${unreadCount} non lues` : "Voir les alertes"}
+        >
           <Bell size={18} />
-          <span className="notification-dot" />
+          {unreadCount > 0 && (
+            <span className="notification-dot" role="img" aria-label={`${unreadCount} alertes non lues`} />
+          )}
         </button>
         <span className="header-divider" />
-        <div className="profile-menu" aria-label="Consultante connectée : Marie-Reine">
+        <div className="profile-menu" role="group" aria-label="Consultante connectée : Marie-Reine">
           <span className="profile-avatar">MR</span>
           <span className="profile-copy"><strong>Marie-Reine</strong><small>Consultante</small></span>
           <ChevronDown size={15} />

@@ -77,7 +77,7 @@ function Sidebar({ mobileOpen, onNavigate }) {
           <span className="workspace-dot" aria-label="Espace actif" />
         </div>
 
-        <nav className="side-nav" aria-label="Navigation principale">
+        <nav id="primary-navigation" className="side-nav" aria-label="Navigation principale">
           {navigationGroups.map((group) => (
             <section className="nav-group" key={group.label}>
               <h2>{group.label}</h2>
@@ -96,17 +96,6 @@ function Sidebar({ mobileOpen, onNavigate }) {
             </section>
           ))}
         </nav>
-
-        <div className="sidebar-bottom">
-          <div className="sidebar-help">
-            <span className="help-icon"><Sparkles size={16} /></span>
-            <div>
-              <strong>Un œil sur demain</strong>
-              <span>Votre veille, en continu.</span>
-            </div>
-          </div>
-          <div className="sidebar-version">LEYPILOT <span>·</span> ESPACE CONSULTANT</div>
-        </div>
       </aside>
     </>
   );
