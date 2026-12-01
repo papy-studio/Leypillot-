@@ -1,1 +1,55 @@
-Generic single-database configuration.
+# Migrations de la base de données
+
+Le projet utilise Alembic pour faire évoluer le schéma PostgreSQL. Les fichiers de
+révision se trouvent dans `migrations/versions/`. La révision initiale
+`f800c6180500_initial_schema.py` crée le schéma de base, dont les tables de collecte.
+
+## Configuration
+
+Depuis la racine du dépôt, créez un environnement virtuel et installez les dépendances
+du projet :
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+Copy-Item .env.example .env
+```
+
+Configurez `DATABASE_URL` dans `.env` pour désigner la base cible. Avec Docker Compose,
+l’hôte de la base est `db` ; pour une base lancée directement sur la machine, utilisez
+son adresse locale. Ne commitez jamais `.env`.
+
+## Commandes courantes
+
+À exécuter depuis la racine du dépôt :
+
+```powershell
+python -m alembic current
+python -m alembic history
+python -m alembic upgrade head
+```
+
+L’API applique automatiquement les migrations au démarrage de son conteneur Docker.
+La commande `upgrade head` permet de les appliquer manuellement, par exemple en
+développement.
+
+## Ajouter une migration
+
+Après avoir modifié les modèles SQLAlchemy, générez une révision :
+
+```powershell
+python -m alembic revision --autogenerate -m "description du changement"
+```
+
+Relisez et corrigez le fichier généré : l’autogénération ne détecte pas toutes les
+modifications de schéma et ne remplace pas une revue manuelle. Testez ensuite la
+migration sur une base de développement :
+
+```powershell
+python -m alembic upgrade head
+```
+
+Une révision déjà partagée ou appliquée ne doit pas être réécrite ; ajoutez une
+nouvelle révision pour toute évolution ultérieure. Vérifiez les effets sur les données
+avant d’appliquer une migration en production.
