@@ -1,0 +1,55 @@
+{
+  "version_contrat": "1",
+  "produit_par": "lot 2 (exemple écrit par le lot 4 en attendant le vrai flux)",
+  "genere_le": "2026-11-28T03:00:00+00:00",
+  "mesures": [
+    {
+      "id": "MES-PLF2027-CII-TAUX",
+      "dispositif": "CII",
+      "parametre": "taux",
+      "ancienne_valeur": "30 %",
+      "nouvelle_valeur": "20 %",
+      "statut": "votee_definitivement",
+      "date_entree_vigueur": "2027-01-09",
+      "date_certaine": true,
+      "resume": "Le taux du crédit d'impôt innovation passe de 30 % à 20 % pour les dépenses engagées à compter de l'entrée en vigueur. Les dépenses déjà engagées restent au taux actuel. (Fil rouge client B.)",
+      "a_verifier": false
+    },
+    {
+      "id": "MES-PLF2027-CIR-PLAFOND",
+      "dispositif": "CIR",
+      "parametre": "plafond_depenses",
+      "ancienne_valeur": 100000000,
+      "nouvelle_valeur": 80000000,
+      "statut": "deposee",
+      "date_entree_vigueur": "2028-01-01",
+      "date_certaine": false,
+      "resume": "Un amendement propose d'abaisser le plafond des dépenses éligibles au CIR de 100 M€ à 80 M€.",
+      "a_verifier": false
+    },
+    {
+      "id": "MES-PLF2027-JEI-AGE",
+      "dispositif": "JEI",
+      "parametre": "age_maximal",
+      "ancienne_valeur": "moins de 8 ans",
+      "nouvelle_valeur": "moins de 7 ans",
+      "statut": "adoptee_premiere_lecture",
+      "date_entree_vigueur": "2027-01-01",
+      "date_certaine": false,
+      "resume": "L'âge maximal pour bénéficier du statut de jeune entreprise innovante serait ramené de 8 à 7 ans.",
+      "a_verifier": true
+    },
+    {
+      "id": "MES-PLF2027-CIR-DOCTEURS",
+      "dispositif": "CIR",
+      "parametre": "majoration_jeunes_docteurs",
+      "ancienne_valeur": "dépenses de personnel comptées pour 200 %",
+      "nouvelle_valeur": null,
+      "statut": "abandonnee",
+      "date_entree_vigueur": null,
+      "date_certaine": false,
+      "resume": "L'amendement supprimant la majoration pour l'embauche de jeunes docteurs a été retiré.",
+      "a_verifier": false
+    }
+  ]
+}
