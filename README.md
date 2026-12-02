@@ -62,9 +62,17 @@ Copy-Item .env.example .env
 docker compose up --build
 ```
 
-L'API répond sur `http://localhost:8000` et sa documentation sur `http://localhost:8000/docs`.
+L'application (interface et API) répond sur `http://localhost:8000`, la documentation de l'API sur `http://localhost:8000/docs`.
 
-Pour lancer l'interface séparément :
+Il n'y a qu'un rôle, **consultant**, et pas d'inscription libre. Créer un compte :
+
+```powershell
+docker compose exec api python -m leypilot.api.comptes creer --email prenom.nom@exemple.fr --nom "Prénom Nom"
+```
+
+Sans compte, le bouton « Voir la démo » de l'écran de connexion ouvre l'interface avec des données fictives.
+
+Pour développer l'interface séparément (elle appelle l'API sur le port 8000) :
 
 ```powershell
 Set-Location .\web
@@ -88,6 +96,8 @@ Les paramètres locaux se configurent dans `.env`, qui n'est pas versionné. Ne 
 
 Les migrations Alembic sont appliquées au démarrage du conteneur API. Pour activer la collecte, configurer `COLLECTE_ACTIVE=true` et au moins une cible Sénat dans `SENAT_CIBLES` au format `session:texte` (ajouter `:commission` pour une cible en commission). La collecte est planifiée à 06:00, heure `Europe/Paris` par défaut ; `COLLECTE_BUDGET_EXAMEN=true` ajoute le passage de 19:00. Ces options sont désactivées par défaut et la collecte nécessite les modules du lot P1.
 
+Avant le premier démarrage, renseigner dans `.env` un `JWT_SECRET` aléatoire d'au moins 32 caractères (sinon la connexion est refusée) et, pour les notifications, les clés produites par `python -m leypilot.api.push cles`.
+
 ## État de la plateforme
 
-Alembic et le planificateur sont configurés. L'activation opérationnelle de la collecte dépend de l'intégration du lot P1 et de la configuration de ses cibles ; l'accès réseau sortant aux sources officielles et les destinataires des alertes techniques restent à confirmer pour l'environnement de déploiement.
+La plateforme du lot 5 est décrite dans [docs/conception/lot5_plateforme.md](docs/conception/lot5_plateforme.md) : connexion des consultants (JWT), décision Accepter / Reporter / Rejeter et journal non modifiable, notifications Web Push, supervision de la collecte, interface React installable (PWA) issue du design validé. Alembic et le planificateur sont configurés. L'activation opérationnelle de la collecte dépend de l'intégration du lot P1 et de la configuration de ses cibles ; l'accès réseau sortant aux sources officielles et les destinataires des alertes techniques restent à confirmer pour l'environnement de déploiement.

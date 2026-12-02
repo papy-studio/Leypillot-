@@ -16,15 +16,19 @@ from leypilot.commun.modeles.mesure import (
     ResumeMesure,
     TransitionMesure,
 )
+from leypilot.commun.modeles.plateforme import AbonnementPush, JournalDecision, Utilisateur
 
 __all__ = [
+    "AbonnementPush",
     "AppelLLM",
     "ChangementExtrait",
     "Cible",
     "Document",
     "ExecutionCollecte",
+    "JournalDecision",
     "Mesure",
     "RattachementAValider",
     "ResumeMesure",
     "TransitionMesure",
+    "Utilisateur",
 ]
