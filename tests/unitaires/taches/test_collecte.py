@@ -1,10 +1,12 @@
 from datetime import datetime
+from typing import cast
 from zoneinfo import ZoneInfo
 
 import pytest
 
 from leypilot.taches.collecte import (
     CibleSenat,
+    SessionFactory,
     creer_planificateur_collecte,
     executer_collectes,
     lire_cibles_senat,
@@ -12,7 +14,9 @@ from leypilot.taches.collecte import (
 
 
 def test_planificateur_ajoute_19h_uniquement_pendant_examen_budget():
-    planificateur = creer_planificateur_collecte(lambda: None, [object()], budget_examen=True)
+    planificateur = creer_planificateur_collecte(
+        cast(SessionFactory, lambda: None), [object()], budget_examen=True
+    )
 
     travaux = {travail.id: travail for travail in planificateur.get_jobs()}
 
@@ -27,7 +31,7 @@ def test_planificateur_ajoute_19h_uniquement_pendant_examen_budget():
 
 
 def test_planificateur_ne_cree_pas_le_travail_de_19h_hors_budget():
-    planificateur = creer_planificateur_collecte(lambda: None, [object()])
+    planificateur = creer_planificateur_collecte(cast(SessionFactory, lambda: None), [object()])
 
     assert [travail.id for travail in planificateur.get_jobs()] == ["collecte-06h"]
 
@@ -67,7 +71,7 @@ def test_executer_collectes_commite_et_transmet_la_date_de_rattrapage(monkeypatc
     monkeypatch.setattr("leypilot.taches.collecte.datetime", Horloge)
 
     executer_collectes(
-        lambda: session,
+        cast(SessionFactory, lambda: session),
         ["jorf", "senat"],
         "Europe/Paris",
         lambda session, connecteur, depuis: appels.append((connecteur, depuis)),
