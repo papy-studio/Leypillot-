@@ -133,30 +133,57 @@ def test_bofip_controle_par_numero_de_flux():
     assert "dernier flux terminé le 2026-11-18, il y a 22 jours" in rapport.ecarts
 
 
-def test_bofip_lit_les_series_suivies(tmp_path):
+def _document_bofip(interne: str, boi: str, titre: str) -> str:
+    """Au format des vraies archives : le premier identifiant est interne, le second
+    porte l'identifiant juridique au bout de l'adresse."""
+    return (
+        '<document type="Contenu"><dc:dublincore xmlns:dc="http://purl.org/dc/elements/1.1">'
+        f"<dc:title>{titre}</dc:title><dc:date>2026-11-18</dc:date>"
+        f"<dc:identifier>{interne}</dc:identifier>"
+        f"<dc:identifier>https://bofip.impots.gouv.fr/bofip/{interne}.html/identifiant={boi}"
+        "-20261118</dc:identifier></dc:dublincore></document>"
+    )
+
+
+def test_bofip_lit_les_series_suivies_et_les_rescrits(tmp_path):
     chemin = tmp_path / "flux.tgz"
+    documents = (
+        (
+            "a",
+            "6498-PGP",
+            "BOI-BIC-RICI-10-10-20-20",
+            "BIC - Crédit d’impôt recherche",
+            "<p>Le b du II de l’article 244 quater B du CGI dispose que…</p>",
+        ),
+        (
+            "b",
+            "14813-PGP",
+            "BOI-RES-BIC-000228",
+            "RES - Crédit d’impôt recherche - Rescrit",
+            "<p>Frais de trajet des personnels de recherche.</p>",
+        ),
+        ("c", "14935-PGP", "BOI-RES-TVA-000249", "RES - TVA", "<p>Taux de TVA.</p>"),
+    )
     with tarfile.open(chemin, "w:gz") as archive:
-        for dossier, ident in (("a", "BOI-BIC-RICI-10-10-45-20"), ("b", "BOI-TVA-BASE-10")):
+        for dossier, interne, boi, titre, html in documents:
             for nom, contenu in (
-                (
-                    f"{dossier}/document.xml",
-                    f"<doc><identifier>{ident}</identifier>"
-                    "<title>CII</title><date>2025-08-13</date></doc>",
-                ),
-                (
-                    f"{dossier}/data.html",
-                    "<p>Le taux du crédit d'impôt innovation est de 20 %.</p>",
-                ),
+                (f"{dossier}/document.xml", _document_bofip(interne, boi, titre)),
+                (f"{dossier}/data.html", html),
             ):
                 donnees = contenu.encode()
                 info = tarfile.TarInfo(nom)
                 info.size = len(donnees)
                 archive.addfile(info, io.BytesIO(donnees))
     collecte = bofip.lire_archive(chemin)
-    (doc,) = collecte.documents
-    assert doc.identifiant == "BOI-BIC-RICI-10-10-45-20"
-    assert doc.texte == "Le taux du crédit d'impôt innovation est de 20 %."
-    assert doc.type_texte == TypeTexte.DOCTRINE
+    assert collecte.nb_lus == 3
+    serie, rescrit = sorted(collecte.documents, key=lambda d: d.identifiant)
+    assert serie.identifiant == "BOI-BIC-RICI-10-10-20-20"  # pas « 6498-PGP »
+    assert serie.meta["identifiant_interne"] == "6498-PGP"
+    assert serie.url_officielle.endswith("identifiant=BOI-BIC-RICI-10-10-20-20-20261118")
+    assert serie.type_texte == TypeTexte.DOCTRINE
+    # Le rescrit n'est pas dans la série RICI, mais il parle du CIR : filtre large.
+    assert rescrit.identifiant == "BOI-RES-BIC-000228"
+    assert rescrit.meta["serie_suivie"] is False
 
 
 def test_un_amendement_rectifie_garde_son_identite():
