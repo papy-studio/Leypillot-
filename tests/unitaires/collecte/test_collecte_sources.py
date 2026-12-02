@@ -186,3 +186,46 @@ def test_jorf_ignore_un_ancien_texte_republie(tmp_path):
     plus_tard = archive.with_name("JORF_20260601-003012.tar.gz")  # loi du 15/02/2025
     archive.rename(plus_tard)
     assert jorf.lire_fichier(plus_tard).documents == []
+
+
+def _faux_bofip(monkeypatch, tmp_path, fin: str):
+    import hashlib
+
+    contenu = io.BytesIO()
+    with tarfile.open(fileobj=contenu, mode="w:gz"):
+        pass
+    archive = contenu.getvalue()
+    flux = [
+        {
+            "telechargement": "https://bofip.impots.gouv.fr/opendata/flux/47",
+            "date_de_fin": fin,
+            "nom_du_fichier": "flux_47.tgz",
+            "empreinte": "https://exemple/md5",
+        }
+    ]
+
+    def telecharger(_client, _url, chemin):
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        chemin.write_bytes(archive)
+        return chemin
+
+    monkeypatch.setattr(bofip, "lister_flux", lambda _client: flux)
+    monkeypatch.setattr(bofip, "telecharger", telecharger)
+    monkeypatch.setattr(bofip, "md5_attendu", lambda *_: hashlib.md5(archive).hexdigest())
+    return bofip.ConnecteurBOFiP(tmp_path)
+
+
+def test_bofip_prend_une_archive_parue_apres_sa_date_de_fin(monkeypatch, tmp_path):
+    """Vu lors du test du 1er décembre : une archive hebdomadaire paraît plusieurs jours
+    après sa date de fin. Un filtre sur cette date la faisait manquer pour toujours."""
+    from datetime import timedelta
+
+    fin = (date.today() - timedelta(days=5)).isoformat()
+    connecteur = _faux_bofip(monkeypatch, tmp_path, fin)
+    (collecte,) = connecteur.recuperer(date.today() - timedelta(days=1))
+    assert collecte.fichier == "flux_47.tgz"
+
+    # Deuxième passage : rien de nouveau, mais la source a répondu et le contrôle reste.
+    (vide,) = connecteur.recuperer(date.today())
+    assert (vide.fichier, vide.documents) == (None, [])
+    assert vide.controle.complet

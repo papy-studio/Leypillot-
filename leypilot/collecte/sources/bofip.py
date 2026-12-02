@@ -138,22 +138,33 @@ class ConnecteurBOFiP:
         self.dossier = dossier_brut / "bofip"
 
     def recuperer(self, depuis: date) -> Iterator[Collecte]:
+        """Télécharge et lit chaque archive pas encore reçue, quelle que soit sa date.
+
+        ``depuis`` n'est pas utilisé : une archive hebdomadaire paraît plusieurs jours après
+        sa date de fin, donc un filtre sur cette date la ferait manquer pour toujours (vu
+        lors du test du 1er décembre 2026). Le fichier déjà présent sur le disque sert de
+        mémoire. Sans nouvelle archive, une collecte vide porte quand même le contrôle de la
+        liste : la source a répondu, et un dernier flux trop ancien reste signalé.
+        """
+        nouvelles = 0
         with client_http() as client:
             flux = lister_flux(client)
             controle_liste = controler_liste(flux, date.today())
             for enregistrement in flux:
-                if date.fromisoformat(str(enregistrement["date_de_fin"])[:10]) < depuis:
-                    continue
                 chemin = self.dossier / str(enregistrement["nom_du_fichier"])
-                if not chemin.exists():
-                    telecharger(client, str(enregistrement["telechargement"]), chemin)
+                if chemin.exists():
+                    continue  # archive déjà reçue et lue lors d'un passage précédent
+                telecharger(client, str(enregistrement["telechargement"]), chemin)
                 attendu = md5_attendu(client, str(enregistrement["empreinte"]))
                 obtenu = hashlib.md5(chemin.read_bytes()).hexdigest()
                 if attendu and attendu != obtenu:
-                    chemin.unlink()
+                    chemin.unlink()  # retentée au prochain passage
                     raise ArchiveCorrompue(
                         f"{chemin.name} : MD5 {obtenu} au lieu de {attendu}, archive rejetée"
                     )
                 collecte = lire_archive(chemin)
                 collecte.controle = controle_liste
+                nouvelles += 1
                 yield collecte
+        if nouvelles == 0:
+            yield Collecte(Source.BOFIP, None, [], controle_liste, 0)
