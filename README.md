@@ -12,6 +12,12 @@ Leypilot est une plateforme de veille réglementaire pour les consultants. Elle 
 
 Les données de l'interface sont des exemples de démonstration ; elles ne constituent pas une analyse juridique ou fiscale.
 
+## Modèle d'IA (prototype)
+
+- Fournisseur **Groq** (API au format « chat completions » d'OpenAI), modèle `openai/gpt-oss-120b`, offre gratuite.
+- Réglage dans le `.env` de chacun, jamais commité : `LLM_FOURNISSEUR=groq`, `LLM_MODELE=openai/gpt-oss-120b`, `LLM_CLE_API=<sa clé>`.
+- Le client est dans `leypilot/commun/llm/client.py` (`ClientFournisseur`). Sans ces lignes, tout fonctionne sans LLM.
+
 ## Architecture
 
 | Lot | Responsabilité | Dossiers |
