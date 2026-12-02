@@ -1,4 +1,4 @@
-\# ADR 0001 · Moteur de calcul : Python maison plutôt qu'OpenFisca
+\# ADR 0002 · Moteur de calcul : Python maison plutôt qu'OpenFisca
 
 
 
@@ -22,7 +22,7 @@ Leypilot doit chiffrer en euros l'effet d'une mesure (CIR, CII, JEI) pour chaque
 
 
 
-Un moteur Python maison (leypilot/calcul/) qui lit des paramètres YAML datés avec leur source Légifrance (openfisca\_leypilot/parametres/). Il compare « loi sans la mesure » et « loi avec la mesure », renvoie une trace lisible et une empreinte qui change dès que les entrées, les règles ou le moteur changent.
+Un moteur Python maison (`leypilot/calcul/`) qui lit des paramètres YAML datés avec leur source Légifrance (`openfisca\_leypilot/parametres/`). Il compare « loi sans la mesure » et « loi avec la mesure », renvoie une trace lisible et une empreinte qui change dès que le client, les entrées, les règles ou le moteur changent.
 
 
 
@@ -40,9 +40,11 @@ Un moteur Python maison (leypilot/calcul/) qui lit des paramètres YAML datés a
 
 
 
-\- P4 lit les montants et le statut dans la table calcul ; P5 affiche la trace.
+\- P4 lit les montants et le statut dans la table `impact` ; P5 affiche la trace de la table `calcul`.
 
 \- Les paramètres restent en YAML datés : un passage à OpenFisca plus tard reste possible.
 
-\- Toute nouvelle règle passe par la validation de l'expert avant d'entrer dans le YAML.
+\- Toute nouvelle règle passe par la validation d'un consultant avant d'entrer dans le YAML (pas de rôle expert, décision d'équipe).
+
+
 
