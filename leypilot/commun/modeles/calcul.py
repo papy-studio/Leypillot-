@@ -1,4 +1,4 @@
-"""Tables du lot 3 (propriétaire : P3) : regle_proposee et calcul.
+"""Tables du lot 3 (propriétaire : P3) : impact, calcul et regle_proposee.
 Les autres lots les lisent sans les modifier. Schéma à valider par P5."""
 
 from __future__ import annotations
@@ -6,7 +6,17 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Numeric, String, Text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from leypilot.commun.base import Base, maintenant
@@ -16,14 +26,16 @@ VALEUR = Numeric(14, 4)  # un taux (0.2000) ou un montant (400000.0000)
 
 
 class RegleProposee(Base):
-    """Brouillon de règle tiré d'une mesure (M3), en attente de l'expert (M4).
+    """Brouillon de règle tiré d'une mesure (M3), en attente de validation par un consultant (M4).
     Noms des colonnes : ceux du MLD (docs/conception/04_mld.md)."""
 
     __tablename__ = "regle_proposee"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     mesure_id: Mapped[int] = mapped_column(ForeignKey("mesure.id"), index=True)
-    expert_id: Mapped[int | None]  # lien vers la table utilisateur de P5, plus tard
+    consultant_id: Mapped[
+        int | None
+    ]  # qui a validé ; clé vers utilisateur.id quand P5 aura la table
     dispositif: Mapped[str] = mapped_column(String(10))
     parametre_openfisca: Mapped[str] = mapped_column(String(100))  # clé du YAML, ex. « taux »
     ancienne_valeur: Mapped[Decimal] = mapped_column(VALEUR)
@@ -34,36 +46,47 @@ class RegleProposee(Base):
     brouillon_json: Mapped[dict] = mapped_column(JSON, default=dict)
     statut: Mapped[str] = mapped_column(String(20), default="en_attente", index=True)
     # en_attente | validee | corrigee | rejetee (voir docs/conception/07_etats.md)
-    motif_expert: Mapped[str | None] = mapped_column(Text)
+    motif_validation: Mapped[str | None] = mapped_column(Text)
     commit_git: Mapped[str | None] = mapped_column(String(40))
     proposee_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
     traitee_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
-class Calcul(Base):
-    """Un chiffrage « loi actuelle contre réforme » pour un client et une mesure (M2, M5, M6).
-    Lu par P4 (montants, statut) et P5 (trace)."""
+class Impact(Base):
+    """Ce qu'une mesure change pour un client (M2). Une seule ligne par (mesure, client),
+    mise à jour à chaque nouveau chiffrage. Lue par P4 (alertes, actions)."""
 
-    __tablename__ = "calcul"
+    __tablename__ = "impact"
+    __table_args__ = (UniqueConstraint("mesure_id", "client_id", name="uq_impact"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    client_id: Mapped[int] = mapped_column(index=True)  # lien vers la table client, plus tard
     mesure_id: Mapped[int] = mapped_column(ForeignKey("mesure.id"), index=True)
-    dispositif: Mapped[str] = mapped_column(String(10))
-    exercice: Mapped[int]
-    aide_loi_actuelle: Mapped[Decimal | None] = mapped_column(MONTANT)
-    aide_reforme: Mapped[Decimal | None] = mapped_column(MONTANT)
-    ecart: Mapped[Decimal | None] = mapped_column(MONTANT)
-    statut: Mapped[str] = mapped_column(String(20), index=True)
+    client_id: Mapped[int] = mapped_column(ForeignKey("client.id"), index=True)
+    piste_dispositif: Mapped[str | None] = mapped_column(String(10))  # piste G3, plus tard
+    aide_exposee: Mapped[Decimal | None] = mapped_column(MONTANT)  # aide avec la loi actuelle
+    ecart: Mapped[Decimal | None] = mapped_column(MONTANT)  # aide perdue (positif) ou gagnée
+    statut_chiffrage: Mapped[str] = mapped_column(String(20), index=True)
     # ok | a_verifier | non_concerne | en_attente | impossible
-    motif: Mapped[str | None] = mapped_column(Text)
-    provisoire: Mapped[bool] = mapped_column(Boolean, default=False)
-    champs_manquants: Mapped[list[str]] = mapped_column(JSON, default=list)
-    trace_json: Mapped[dict] = mapped_column(JSON, default=dict)
-    entrees_json: Mapped[dict] = mapped_column(JSON, default=dict)
-    mesure_json: Mapped[dict] = mapped_column(JSON, default=dict)
-    regles_json: Mapped[dict] = mapped_column(JSON, default=dict)  # règles utilisées (rejeu)
-    empreinte_regles: Mapped[str] = mapped_column(String(64))
+    profil_incomplet: Mapped[bool] = mapped_column(Boolean, default=False)
+    piste_gain_net: Mapped[Decimal | None] = mapped_column(MONTANT)  # piste G3, plus tard
+    calcule_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+
+class Calcul(Base):
+    """Un scénario chiffré (« loi_actuelle » ou « reforme ») d'un impact (M5, M6).
+    Garde tout ce qu'il faut pour rejouer le calcul à l'identique. Lu par P5 (trace)."""
+
+    __tablename__ = "calcul"
+    __table_args__ = (UniqueConstraint("empreinte", "scenario", name="uq_calcul"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    impact_id: Mapped[int] = mapped_column(ForeignKey("impact.id"), index=True)
+    scenario: Mapped[str] = mapped_column(String(20))  # loi_actuelle | reforme
+    entrees: Mapped[dict] = mapped_column(JSON, default=dict)
+    # profil, mesure, exercice et règles utilisées : de quoi rejouer même si le YAML change
+    resultat: Mapped[Decimal | None] = mapped_column(MONTANT)  # None si pas chiffrable
+    trace: Mapped[dict] = mapped_column(JSON, default=dict)  # étapes, statut, motif
+    commit_regles: Mapped[str | None] = mapped_column(String(40))
     version_moteur: Mapped[str] = mapped_column(String(20))
-    empreinte: Mapped[str] = mapped_column(String(64), unique=True)
+    empreinte: Mapped[str] = mapped_column(String(64), index=True)
     calcule_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)

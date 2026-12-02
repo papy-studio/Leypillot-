@@ -19,7 +19,7 @@ plafond_depenses:
 
 seuil_effectif_pme:
   description: Effectif à partir duquel l'entreprise n'est plus une PME (le CII est réservé aux PME)
-  reference: https://eur-lex.europa.eu/eli/reg/2014/651/oj  # annexe I, à vérifier avec l'expert
+  reference: https://eur-lex.europa.eu/eli/reg/2014/651/oj  # annexe I, à faire confirmer par Leyton
   valeurs:
     "2013-01-01": 250
 

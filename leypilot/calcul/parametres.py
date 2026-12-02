@@ -51,7 +51,7 @@ def valeur_a_date(valeurs: dict, jour: date) -> Decimal:
 
 def valeurs_sans_mesure(valeurs: dict, date_effet: date) -> dict:
     """La loi sans la mesure : on retire la valeur datée du jour d'effet de la mesure,
-    au cas où l'expert l'a déjà ajoutée au YAML."""
+    au cas où un consultant l'a déjà validée et ajoutée au YAML."""
     return {d: v for d, v in valeurs.items() if date.fromisoformat(str(d)) != date_effet}
 
 

@@ -31,7 +31,7 @@ def euros(montant) -> Decimal:
 def est_pme(entrees: dict, p: dict) -> bool:
     """PME au sens de l'annexe I du règlement UE 651/2014 : moins de 250 personnes,
     et chiffre d'affaires sous le seuil OU total du bilan sous le seuil.
-    Hypothèse à valider avec l'expert : les liens avec d'autres sociétés sont ignorés."""
+    Hypothèse à faire confirmer par Leyton : les liens avec d'autres sociétés sont ignorés."""
     if Decimal(str(entrees["effectif"])) >= p["seuil_effectif_pme"]:
         return False
     if Decimal(str(entrees["chiffre_affaires"])) < p["seuil_ca_pme"]:
@@ -107,7 +107,7 @@ def simuler_mesure(
     """Compare « loi sans la mesure » et « loi avec la mesure » pour un client.
 
     `parametres` sert au rejeu : on peut donner les règles d'une ancienne version.
-    Supposition à valider avec l'expert : l'exercice est l'année civile.
+    Hypothèse à faire confirmer par Leyton : l'exercice est l'année civile.
     """
     vide = {
         "client_id": client_id,
@@ -159,7 +159,7 @@ def simuler_mesure(
         return ResultatSimulation(
             **vide,
             statut="en_attente",
-            motif="Date d'effet en cours d'exercice : règle de prorata à confirmer avec l'expert",
+            motif="Date d'effet en cours d'exercice : règle de prorata à confirmer avec Leyton",
             empreinte=signature,
         )
 

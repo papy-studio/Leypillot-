@@ -77,7 +77,7 @@ def test_bug3_grande_entreprise_non_concernee():
 
 def test_bug4_regle_deja_validee_dans_le_yaml(monkeypatch):
     regles = charger("CII")
-    regles["taux"]["valeurs"]["2026-01-01"] = 0.20  # l'expert a validé la mesure
+    regles["taux"]["valeurs"]["2026-01-01"] = 0.20  # un consultant a validé la mesure
     monkeypatch.setattr(moteur, "charger", lambda dispositif: regles)
     resultat = simuler()
     assert resultat.ecart == Decimal("40000.00")
@@ -127,7 +127,7 @@ def test_ancienne_valeur_differente_du_yaml_a_verifier():
     assert resultat.statut == "a_verifier"
     assert resultat.motif is not None
     assert "0.25" in resultat.motif
-    assert resultat.ecart == Decimal("40000.00")  # chiffré quand même, pour l'expert
+    assert resultat.ecart == Decimal("40000.00")  # chiffré quand même, pour le consultant
 
 
 def test_chiffre_affaires_trop_grand_non_concerne():
