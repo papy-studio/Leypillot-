@@ -40,7 +40,7 @@ Les données descendent en cascade : **P1 → P2 → P3 → P4 → P5**. Chaque 
 
 Deux outils communs restent hors de la cascade : la **plateforme** de P5 (machine virtuelle, base, planificateur, API) et la **couche LLM** de P2 (extraction de secours en S2, résumé S3, brouillon de règle M3, phrase d'action G4).
 
-Le calcul repose sur un **moteur Python maison** (`leypilot/calcul/`) qui lit des paramètres YAML datés, avec leur référence Légifrance (`openfisca_leypilot/parametres/`). Ce choix est décrit dans l'ADR 0001 de P3.
+Le calcul repose sur un **moteur Python maison** (`leypilot/calcul/`) qui lit des paramètres YAML datés, avec leur référence Légifrance (`openfisca_leypilot/parametres/`). Ce choix est décrit dans l'ADR « Moteur de calcul » de P3 (`docs/adr/`).
 
 ### Une table, un propriétaire
 
