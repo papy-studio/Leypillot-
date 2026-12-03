@@ -15,6 +15,7 @@ from leypilot.commun.modeles.mesure import (
     RattachementAValider,
     ResumeMesure,
     TransitionMesure,
+    VersionMesure,
 )
 
 __all__ = [
@@ -27,4 +28,5 @@ __all__ = [
     "RattachementAValider",
     "ResumeMesure",
     "TransitionMesure",
+    "VersionMesure",
 ]

@@ -10,11 +10,18 @@ texte adopté, loi publiée). Ordre des règles :
    - ``seuil_humain`` ≤ score < ``seuil_auto`` → soumis à un humain ;
    - en dessous → nouvelle mesure.
    Un identifiant de texte commun (dossier législatif, NOR, ELI) fait passer
-   un score de la zone humaine en automatique.
+   un score de la zone humaine en automatique. À score égal, la mesure qui
+   propose la même valeur l'emporte.
+
+Un amendement qui propose une autre valeur que la mesure n'y est jamais rattaché :
+c'est une proposition concurrente (sur un PLF, des dizaines d'amendements visent le
+même article). Il ouvre sa propre mesure ; la valeur d'une mesure ne change ensuite
+que par un vote ou une publication.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -45,6 +52,7 @@ class CandidatMesure:
     statut: StatutMesure
     identifiants: IdentifiantsOfficiels = field(default_factory=IdentifiantsOfficiels)
     numeros_amendement: frozenset[str] = frozenset()
+    nouvelle_valeur: str | None = None
 
 
 @dataclass(frozen=True)
@@ -87,6 +95,24 @@ def _texte_different(a: IdentifiantsOfficiels, b: IdentifiantsOfficiels) -> bool
     )
 
 
+def _valeur(texte: str) -> str:
+    return re.sub(r"\s+", "", texte).replace(",", ".").casefold()
+
+
+def proposition_concurrente(changement: Changement, candidat: CandidatMesure) -> bool:
+    """Amendement qui ne porte pas la mesure et propose une autre valeur qu'elle."""
+    numero = changement.identifiants.numero_amendement
+    if not numero or numero in candidat.numeros_amendement:
+        return False
+    propose, actuelle = changement.nouvelle_valeur, candidat.nouvelle_valeur
+    return propose is not None and actuelle is not None and _valeur(propose) != _valeur(actuelle)
+
+
+def meme_valeur(changement: Changement, candidat: CandidatMesure) -> bool:
+    propose, actuelle = changement.nouvelle_valeur, candidat.nouvelle_valeur
+    return propose is not None and actuelle is not None and _valeur(propose) == _valeur(actuelle)
+
+
 def candidats_compatibles(
     changement: Changement, candidats: list[CandidatMesure]
 ) -> list[CandidatMesure]:
@@ -100,6 +126,8 @@ def candidats_compatibles(
         noyau_candidat = noyau_article(candidat.article_vise)
         if noyau and noyau_candidat and noyau != noyau_candidat:
             continue  # 244 quater B (CII) n'est pas 44 sexies-0 A (JEI)
+        if proposition_concurrente(changement, candidat):
+            continue
         retenus.append(candidat)
     return retenus
 
@@ -121,10 +149,12 @@ def rattacher(
 
     meilleur: CandidatMesure | None = None
     meilleur_score = 0.0
+    meilleur_rang = (0.0, False)
     for candidat in compatibles:
         score = score_similarite(changement, candidat)
-        if score > meilleur_score:
-            meilleur, meilleur_score = candidat, score
+        rang = (score, meme_valeur(changement, candidat))
+        if rang > meilleur_rang:
+            meilleur, meilleur_score, meilleur_rang = candidat, score, rang
 
     if meilleur is None or meilleur_score < seuil_humain:
         return DecisionRattachement.nouvelle(meilleur_score)

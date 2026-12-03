@@ -1,64 +1,107 @@
 # Leypilot
 
-Leypilot est une plateforme de veille réglementaire pour les consultants. Elle suit les textes officiels, détecte les changements touchant le CIR, le CII et la JEI, évalue leurs effets pour les clients et aide les consultants à prioriser leurs actions.
+Leypilot est une plateforme de veille réglementaire pour les consultants. Elle suit les textes officiels (Journal officiel, Parlement, BOFiP), détecte les changements touchant le CIR, le CII et la JEI, chiffre leurs effets pour chaque client et aide les consultants à prioriser leurs actions.
 
 ## Ce que fait l'outil
 
 1. Collecter les textes officiels et détecter les évolutions.
 2. Comprendre et suivre les mesures, en citant les sources.
-3. Cibler les clients concernés et calculer les impacts de façon déterministe.
+3. Cibler les clients concernés et chiffrer les impacts de façon déterministe.
 4. Alerter les consultants et proposer des actions.
 5. Enregistrer les décisions et leur historique.
 
 Les données de l'interface sont des exemples de démonstration ; elles ne constituent pas une analyse juridique ou fiscale.
 
-## Modèle d'IA (prototype)
+## Principes
 
-- Fournisseur **Groq** (API au format « chat completions » d'OpenAI), modèle `openai/gpt-oss-120b`, offre gratuite.
-- Réglage dans le `.env` de chacun, jamais commité : `LLM_FOURNISSEUR=groq`, `LLM_MODELE=openai/gpt-oss-120b`, `LLM_CLE_API=<sa clé>`.
-- Le client est dans `leypilot/commun/llm/client.py` (`ClientFournisseur`). Sans ces lignes, tout fonctionne sans LLM.
+Ces quatre principes s'imposent à tous les lots.
+
+- **Le LLM ne produit jamais un montant.** Tous les montants viennent du moteur de calcul.
+- **Pas de GPU.** Le LLM est appelé par API (Groq).
+- **Pas d'e-mail.** Les alertes passent par l'application (notifications Web Push).
+- **Sources officielles d'abord.** Chaque résumé cite le passage du texte dont il vient.
 
 ## Architecture
 
-| Lot | Responsabilité | Dossiers |
-|---|---|---|
-| P1 | Collecter les textes et détecter les changements | `leypilot/collecte/` |
-| P2 | Comprendre et suivre les mesures | `leypilot/mesure/`, `leypilot/commun/llm/` |
-| P3 | Cibler les clients et calculer les impacts | `leypilot/calcul/`, `openfisca_leypilot/` |
-| P4 | Alerter et proposer des actions | `leypilot/alertes/` |
-| P5 | Socle, API, planification, interface et migrations | `leypilot/commun/`, `leypilot/api/`, `leypilot/taches/`, `web/`, `migrations/` |
+| Lot | Responsabilité | Fonctions du cahier technique | Dossiers |
+|---|---|---|---|
+| P1 | Collecter les textes et détecter les changements | S1, S2, A1 | `leypilot/collecte/` |
+| P2 | Comprendre et suivre les mesures, couche LLM commune | S3, A2 à A5 | `leypilot/mesure/`, `leypilot/commun/llm/` |
+| P3 | Cibler les clients et chiffrer les impacts | S4, M1 à M6, G3 | `leypilot/calcul/`, `openfisca_leypilot/` |
+| P4 | Alerter et proposer des actions | S5, G1, G2, G4 | `leypilot/alertes/` |
+| P5 | Socle, API, planification, interface et migrations | Socle transverse, G5, G6 | `leypilot/commun/`, `leypilot/api/`, `leypilot/taches/`, `web/`, `migrations/` |
 
-Chaque lot est responsable de l'écriture de ses tables ; les autres lots les lisent via PostgreSQL.
+Les données descendent en cascade : **P1 → P2 → P3 → P4 → P5**. Chaque lot lit seulement ce que produit le lot précédent et le transmet, enrichi, au suivant :
+
+- P1 fournit à P2 les documents filtrés et les changements extraits ;
+- P2 fournit à P3 les mesures : dispositif, paramètre, conditions, statut, date d'entrée en vigueur et résumé ;
+- P3 fournit à P4 les impacts chiffrés : client concerné, aide exposée, écart, trace de calcul, piste à étudier ;
+- P4 fournit à P5 les alertes, les actions et la liste de la semaine.
+
+Deux outils communs restent hors de la cascade : la **plateforme** de P5 (machine virtuelle, base, planificateur, API) et la **couche LLM** de P2 (extraction de secours en S2, résumé S3, brouillon de règle M3, phrase d'action G4).
+
+Le calcul repose sur un **moteur Python maison** (`leypilot/calcul/`) qui lit des paramètres YAML datés, avec leur référence Légifrance (`openfisca_leypilot/parametres/`). Ce choix est décrit dans l'ADR « Moteur de calcul » de P3 (`docs/adr/`).
+
+### Une table, un propriétaire
+
+Seul le lot propriétaire écrit dans sa table ; les autres la lisent via PostgreSQL. Toute évolution du schéma passe par P5, qui tient le schéma global, et par une migration Alembic.
+
+| Lot | Tables |
+|---|---|
+| P1 | `document`, `cible`, `changement`, `execution_collecte` |
+| P2 | `mesure`, `version_mesure`, `transition_mesure`, `resume`, `rattachement_a_valider`, `appel_llm` (cache de la couche LLM) |
+| P3 | `client`, `impact`, `regle_proposee`, `calcul` |
+| P4 | `parametres_consultant`, `alerte`, `lecture_alerte`, `avis_alerte`, `action`, `action_type` |
+| P5 | `utilisateur`, `abonnement_push`, `journal_decision` |
 
 ```text
 .
 ├── .github/workflows/       intégration continue
-├── docs/                    conception et décisions d'architecture
+├── docs/                    conception et décisions d'architecture (ADR)
 ├── leypilot/
-│   ├── commun/              configuration, base, modèles et intégration LLM
+│   ├── commun/              configuration, base, modèles (P5)
+│   │   ├── modeles/         tables SQLAlchemy, un fichier par lot (chaque lot)
+│   │   └── llm/             couche LLM commune (P2)
 │   ├── collecte/            collecte et détection (P1)
 │   ├── mesure/              suivi des mesures (P2)
-│   ├── calcul/              calcul des impacts (P3)
+│   ├── calcul/              moteur de calcul des impacts (P3)
 │   ├── alertes/             alertes et actions (P4)
 │   ├── api/                 API FastAPI (P5)
 │   └── taches/              tâches planifiées (P5)
 ├── migrations/              migrations Alembic (P5)
-├── openfisca_leypilot/      calculs et paramètres (P3)
+├── openfisca_leypilot/      paramètres YAML datés et cas tests (P3)
 ├── web/                     interface React/PWA (P5)
-├── donnees_exemple/         jeux de données
-└── tests/                   tests unitaires et fil rouge
+├── donnees_exemple/         jeux de données, dont le client B
+└── tests/
+    ├── unitaires/           un dossier par lot
+    └── fil_rouge/           scénario client B de bout en bout
 ```
 
 Le backend est dans `leypilot/` ; l'interface React/PWA est dans `web/`. Les dossiers indiquent les responsabilités du projet, mais tous les lots et services ne sont pas nécessairement déployables sur chaque branche.
+
+## Fil rouge : le client B
+
+Un même cas traverse les cinq lots et sert de test de bout en bout du MVP : le taux du CII passe de 30 % à 20 %, le client B a 400 000 € de dépenses éligibles, soit **400 000 € × (30 % − 20 %) = 40 000 € en jeu**, à six semaines de l'échéance. Chaque lot décrit ce que ce cas devient chez lui ; le scénario complet se trouve dans `tests/fil_rouge/`.
 
 ## Démarrage
 
 Prérequis : Git, Docker et Docker Compose. Python 3.12 et Node.js sont nécessaires pour le développement local.
 
+Windows (PowerShell) :
+
 ```powershell
 git clone https://github.com/papy-studio/Leypillot-.git
 Set-Location .\Leypillot-
 Copy-Item .env.example .env
+docker compose up --build
+```
+
+macOS ou Linux :
+
+```bash
+git clone https://github.com/papy-studio/Leypillot-.git
+cd Leypillot-
+cp .env.example .env
 docker compose up --build
 ```
 
@@ -82,12 +125,28 @@ ruff check .
 pytest
 ```
 
+Sous macOS ou Linux, activer l'environnement avec `source .venv/bin/activate`.
+
 ## Configuration et sécurité
 
 Les paramètres locaux se configurent dans `.env`, qui n'est pas versionné. Ne jamais placer de secret PISTE ou de clé d'API dans le code ou dans le dépôt. Les accès réseau aux sources officielles et le routage des alertes techniques doivent être configurés pour l'environnement de déploiement.
 
-Les migrations Alembic sont appliquées au démarrage du conteneur API. Pour activer la collecte, configurer `COLLECTE_ACTIVE=true` et au moins une cible Sénat dans `SENAT_CIBLES` au format `session:texte` (ajouter `:commission` pour une cible en commission). La collecte est planifiée à 06:00, heure `Europe/Paris` par défaut ; `COLLECTE_BUDGET_EXAMEN=true` ajoute le passage de 19:00. Ces options sont désactivées par défaut et la collecte nécessite les modules du lot P1.
+Le LLM est fourni par **Groq** (API au format « chat completions » d'OpenAI), avec le modèle `openai/gpt-oss-120b`. Pour l'activer, renseigner dans `.env` :
+
+```text
+LLM_FOURNISSEUR=groq
+LLM_MODELE=openai/gpt-oss-120b
+LLM_CLE_API=<votre clé Groq>
+```
+
+Sans ces valeurs, l'application fonctionne sans LLM : les résumés sont produits par gabarit. L'usage d'un LLM externe sur des textes publics reste à faire valider par Leyton.
+
+Les migrations Alembic sont appliquées au démarrage du conteneur API. Pour activer la collecte, configurer `COLLECTE_ACTIVE=true` et au moins une cible Sénat dans `SENAT_CIBLES` au format `session:texte` (ajouter `:commission` pour une cible en commission). La collecte est planifiée à 06:00, heure `Europe/Paris` par défaut ; `COLLECTE_BUDGET_EXAMEN=true` ajoute le passage de 19:00. Ces options sont désactivées par défaut et la collecte nécessite les modules du lot P1. Après chaque collecte, le lot 2 traite les changements reçus : rattachement aux mesures, statut, date d'entrée en vigueur et résumé (`leypilot/taches/suivi_mesures.py`, lançable à la main avec `python -m leypilot.taches.suivi_mesures`).
 
 ## État de la plateforme
 
 Alembic et le planificateur sont configurés. L'activation opérationnelle de la collecte dépend de l'intégration du lot P1 et de la configuration de ses cibles ; l'accès réseau sortant aux sources officielles et les destinataires des alertes techniques restent à confirmer pour l'environnement de déploiement.
+
+## Contribuer
+
+Lire [CONTRIBUTING.md](CONTRIBUTING.md) avant la première pull request. En bref : une branche par tâche, chacun ne modifie que ses dossiers, et toute modification de `leypilot/commun/` ou `migrations/` est relue par la personne 5.

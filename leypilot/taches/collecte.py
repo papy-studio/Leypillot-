@@ -79,8 +79,13 @@ def executer_collectes(
     connecteurs: Sequence[Any],
     fuseau_horaire: str,
     executer_connecteur: Callable[[Session, Any, date], Any] | None = None,
+    ensuite: Sequence[Callable[[SessionFactory], Any]] = (),
 ) -> None:
-    """Exécute chaque connecteur avec la même date de rattrapage, puis valide la session."""
+    """Exécute chaque connecteur avec la même date de rattrapage, puis valide la session.
+
+    Les tâches ``ensuite`` (lot 2, puis les lots suivants) tournent après le commit de la
+    collecte, chacune dans sa propre transaction : l'échec de l'une n'annule ni la
+    collecte ni les autres."""
     if not connecteurs:
         raise ValueError("La collecte planifiée nécessite au moins un connecteur.")
     if executer_connecteur is None:
@@ -93,6 +98,11 @@ def executer_collectes(
         for connecteur in connecteurs:
             executer_connecteur(session, connecteur, depuis)
         session.commit()
+    for tache in ensuite:
+        try:
+            tache(session_factory)
+        except Exception:
+            journal.exception("Tâche après collecte en échec : %r", tache)
 
 
 def creer_planificateur_collecte(
@@ -100,15 +110,18 @@ def creer_planificateur_collecte(
     connecteurs: Sequence[Any],
     fuseau_horaire: str = "Europe/Paris",
     budget_examen: bool = False,
+    ensuite: Sequence[Callable[[SessionFactory], Any]] = (),
 ) -> BackgroundScheduler:
     """Planifie la collecte à 06:00, et à 19:00 uniquement pendant l'examen du budget."""
     timezone = ZoneInfo(fuseau_horaire)
     scheduler = BackgroundScheduler(timezone=timezone)
     arguments = (session_factory, tuple(connecteurs), fuseau_horaire)
+    options = {"ensuite": tuple(ensuite)}
     scheduler.add_job(
         executer_collectes,
         CronTrigger(hour=6, minute=0, timezone=timezone),
         args=arguments,
+        kwargs=options,
         id="collecte-06h",
         replace_existing=True,
         max_instances=1,
@@ -119,6 +132,7 @@ def creer_planificateur_collecte(
             executer_collectes,
             CronTrigger(hour=19, minute=0, timezone=timezone),
             args=arguments,
+            kwargs=options,
             id="collecte-19h-budget",
             replace_existing=True,
             max_instances=1,
