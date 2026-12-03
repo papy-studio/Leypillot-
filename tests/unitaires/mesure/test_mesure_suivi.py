@@ -2,8 +2,16 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from leypilot.commun.modeles.mesure import Mesure, ResumeMesure
-from leypilot.mesure.requetes import VueMesure, mesures_publiees_depuis, vue_mesure
+from leypilot.commun.llm import ClientFactice, ClientNonConfigure, ServiceLLM
+from leypilot.commun.modeles.mesure import Mesure, ResumeMesure, VersionMesure
+from leypilot.mesure.graduation import Niveau
+from leypilot.mesure.requetes import (
+    VueMesure,
+    mesures_modifiees_depuis,
+    mesures_publiees_depuis,
+    vue_mesure,
+)
+from leypilot.mesure.resume import creer_resumeur
 from leypilot.mesure.schemas import NatureDate, StatutMesure
 from leypilot.mesure.suivi import RattachementIntrouvable, SuiviMesures
 
@@ -160,3 +168,199 @@ def test_vues_pour_les_lots_3_et_4(session, fabrique):
     )
     assert [m.id for m in mesures_publiees_depuis(session, debut)] == [premier.mesure_id]
     assert vue(session, premier.mesure_id).niveau == "action"
+
+
+# --- Contrat de sortie vers la personne 3 ------------------------------------------
+
+
+def test_la_mesure_porte_les_valeurs_et_les_conditions(session, fabrique):
+    suivi = SuiviMesures(session)
+    ids = {"dossier_legislatif": "PLF2026"}
+    premier = suivi.traiter(fabrique(identifiant=1, identifiants=ids, conditions=("PME",)))
+    # Le texte voté retient 25 % au lieu des 20 % de l'amendement, avec une condition de plus.
+    suivi.traiter(
+        fabrique(
+            identifiant=2,
+            evenement="adoption",
+            nouvelle_valeur="25 %",
+            identifiants=ids,
+            conditions=("PME", "dépenses exposées en France"),
+        )
+    )
+    etat = vue(session, premier.mesure_id)
+    assert (etat.ancienne_valeur, etat.nouvelle_valeur) == ("30 %", "25 %")
+    assert etat.conditions == ("PME", "dépenses exposées en France")
+
+
+def test_chaque_changement_laisse_une_version_reliee_a_son_document(session, fabrique):
+    suivi = SuiviMesures(session)
+    ids = {"dossier_legislatif": "PLF2026"}
+    premier = suivi.traiter(fabrique(identifiant=1, document_id=10, identifiants=ids))
+    suivi.traiter(fabrique(identifiant=2, document_id=20, evenement="adoption", identifiants=ids))
+    suivi.traiter(fabrique(identifiant=2, document_id=20, evenement="adoption", identifiants=ids))
+
+    versions = session.query(VersionMesure).order_by(VersionMesure.id).all()
+    assert [(v.changement_id, v.document_id, v.methode) for v in versions] == [
+        (1, 10, "creation"),
+        (2, 20, "similarite"),
+    ]
+    assert vue(session, premier.mesure_id).documents == (10, 20)
+
+
+def test_rattachement_confirme_par_un_humain_est_trace(session, fabrique):
+    suivi = SuiviMesures(session, seuil_auto=99, seuil_humain=50)
+    suivi.traiter(fabrique(identifiant=1, parametre="taux du crédit d'impôt innovation"))
+    ambigu = suivi.traiter(
+        fabrique(identifiant=2, evenement="adoption", parametre="taux majoré outre-mer")
+    )
+    assert ambigu.en_attente_id is not None
+    suivi.confirmer_rattachement(ambigu.en_attente_id)
+    version = session.query(VersionMesure).filter_by(changement_id=2).one()
+    assert version.methode == "humain"
+
+
+def test_mesures_modifiees_depuis_le_dernier_passage(session, fabrique):
+    suivi = SuiviMesures(session)
+    debut = datetime(2000, 1, 1, tzinfo=UTC)
+    premier = suivi.traiter(fabrique(identifiant=1))
+    session.flush()
+    assert [m.id for m in mesures_modifiees_depuis(session, debut)] == [premier.mesure_id]
+    futur = datetime(2999, 1, 1, tzinfo=UTC)
+    assert mesures_modifiees_depuis(session, futur) == []
+
+
+# --- Résumé en attente, relancé plus tard ------------------------------------------
+
+
+def test_resume_en_attente_puis_relance(session, fabrique):
+    en_panne = SuiviMesures(session, resumeur=creer_resumeur(ServiceLLM(ClientNonConfigure())))
+    resultat = en_panne.traiter(fabrique(identifiant=1))
+    etat = vue(session, resultat.mesure_id)
+    assert etat.resume_en_attente
+    assert (etat.resume or "").startswith("CII :")  # texte provisoire du gabarit
+
+    # Toujours en panne : rien ne change.
+    assert en_panne.relancer_resumes_en_attente() == []
+
+    # Le LLM répond de nouveau.
+    client = ClientFactice(
+        {
+            "s3_citation": [
+                '{"citation": "le taux : « 30 % » est remplacé par le taux : « 20 % »"}'
+            ],
+            "s3_resume": [
+                '{"resume": "Le taux du CII baisse de 30 % à 20 % au 1er janvier 2026."}'
+            ],
+        }
+    )
+    retabli = SuiviMesures(session, resumeur=creer_resumeur(ServiceLLM(client)))
+    assert retabli.relancer_resumes_en_attente() == [resultat.mesure_id]
+
+    etat = vue(session, resultat.mesure_id)
+    assert not etat.resume_en_attente
+    assert etat.resume == "Le taux du CII baisse de 30 % à 20 % au 1er janvier 2026."
+    assert session.query(ResumeMesure).filter_by(en_attente=True).count() == 0
+    assert retabli.relancer_resumes_en_attente() == []
+
+
+def test_amendement_adopte_laisse_la_mesure_proposee(session, fabrique):
+    suivi = SuiviMesures(session)
+    ids = {"dossier_legislatif": "PLF2026", "numero_amendement": "I-1234"}
+    premier = suivi.traiter(fabrique(identifiant=1, identifiants=ids))
+    adopte = suivi.traiter(
+        fabrique(
+            identifiant=2,
+            evenement="adoption_amendement",
+            date_document=date(2025, 11, 5),
+            identifiants=ids,
+        )
+    )
+
+    assert premier.mesure_id is not None
+    assert adopte.mesure_id == premier.mesure_id
+    assert adopte.transition is None
+    vue = vue_mesure(session, premier.mesure_id)
+    assert vue is not None
+    assert (vue.statut, vue.niveau, vue.amendement_adopte) == (
+        S.PROPOSEE,
+        Niveau.INFORMATION,
+        True,
+    )
+
+    # Seul le texte définitivement adopté fait passer la mesure « votée ».
+    vote = suivi.traiter(
+        fabrique(
+            identifiant=3,
+            evenement="adoption",
+            date_document=date(2025, 12, 18),
+            identifiants={"dossier_legislatif": "PLF2026"},
+        )
+    )
+    assert vote.transition == S.VOTEE
+
+
+# --- Amendements concurrents (revue du 2026-12-03) ------------------------------------
+
+
+def _amendement(fabrique, identifiant: int, numero: str, nouvelle: str, evenement="depot"):
+    return fabrique(
+        identifiant=identifiant,
+        document_id=100 + identifiant,
+        evenement=evenement,
+        nouvelle_valeur=nouvelle,
+        passage_cite=f"le taux : « 30 % » est remplacé par le taux : « {nouvelle} »",
+        texte_source=(
+            "I. – Au premier alinéa du k du II de l'article 244 quater B du code général des "
+            f"impôts, le taux : « 30 % » est remplacé par le taux : « {nouvelle} »."
+        ),
+        identifiants={"numero_amendement": numero},
+    )
+
+
+def test_un_amendement_concurrent_rejete_n_abandonne_pas_la_reforme(session, fabrique):
+    suivi = SuiviMesures(session)
+    reforme = suivi.traiter(_amendement(fabrique, 1, "I-2211", "20 %"))
+    concurrent = suivi.traiter(_amendement(fabrique, 2, "I-3000", "25 %"))
+    suivi.traiter(_amendement(fabrique, 3, "I-3000", "25 %", evenement="rejet"))
+
+    # Deux propositions de valeurs différentes : deux mesures distinctes.
+    assert concurrent.nouvelle_mesure and concurrent.mesure_id != reforme.mesure_id
+    vivante = session.get(Mesure, reforme.mesure_id)
+    assert vivante.numeros_amendement == ["I-2211"]
+    assert (vivante.nouvelle_valeur, vivante.statut) == ("20 %", S.PROPOSEE)
+    assert session.get(Mesure, concurrent.mesure_id).statut == S.ABANDONNEE
+
+
+def test_amendements_identiques_la_mesure_vit_tant_qu_un_seul_reste(session, fabrique):
+    suivi = SuiviMesures(session)
+    premier = suivi.traiter(_amendement(fabrique, 1, "I-2211", "20 %"))
+    identique = suivi.traiter(_amendement(fabrique, 2, "I-2300", "20 %"))
+    assert identique.mesure_id == premier.mesure_id
+    mesure = session.get(Mesure, premier.mesure_id)
+    assert mesure.numeros_amendement == ["I-2211", "I-2300"]
+
+    suivi.traiter(_amendement(fabrique, 3, "I-2211", "20 %", evenement="rejet"))
+    assert mesure.statut == S.PROPOSEE  # I-2300 porte encore la mesure
+
+    suivi.traiter(_amendement(fabrique, 4, "I-2300", "20 %", evenement="rejet"))
+    assert mesure.statut == S.ABANDONNEE
+
+
+def test_le_rejet_d_un_amendement_n_abandonne_pas_l_article_du_projet(session, fabrique):
+    suivi = SuiviMesures(session)
+    projet = suivi.traiter(fabrique(identifiant=1, identifiants={"dossier_legislatif": "PLF"}))
+    soutien = suivi.traiter(_amendement(fabrique, 2, "I-2211", "20 %"))
+    assert soutien.mesure_id == projet.mesure_id
+
+    suivi.traiter(_amendement(fabrique, 3, "I-2211", "20 %", evenement="rejet"))
+    assert session.get(Mesure, projet.mesure_id).statut == S.PROPOSEE
+
+
+def test_un_rejet_ne_reprend_pas_les_valeurs_de_l_amendement_rejete(session, fabrique):
+    suivi = SuiviMesures(session)
+    projet = suivi.traiter(fabrique(identifiant=1))
+    suivi.traiter(_amendement(fabrique, 2, "I-2211", "20 %"))
+    rejet = _amendement(fabrique, 3, "I-2211", "20 %", evenement="rejet")
+    rejet = rejet.model_copy(update={"nouvelle_valeur": "22 %"})
+    suivi.traiter(rejet)
+    assert session.get(Mesure, projet.mesure_id).nouvelle_valeur == "20 %"

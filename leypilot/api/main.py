@@ -28,16 +28,26 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     scheduler = None
     try:
         if reglages.collecte_active:
+            from functools import partial
+
             from leypilot.taches.collecte import (
                 construire_connecteurs,
                 creer_planificateur_collecte,
             )
+            from leypilot.taches.suivi_mesures import executer_suivi_mesures
 
             scheduler = creer_planificateur_collecte(
                 SessionLocal,
                 construire_connecteurs(reglages),
                 fuseau_horaire=reglages.collecte_fuseau_horaire,
                 budget_examen=reglages.collecte_budget_examen,
+                ensuite=(
+                    partial(
+                        executer_suivi_mesures,
+                        fuseau_horaire=reglages.collecte_fuseau_horaire,
+                        configuration=reglages,
+                    ),
+                ),
             )
             scheduler.start()
             application.state.collecte_scheduler = scheduler

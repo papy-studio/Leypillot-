@@ -15,6 +15,7 @@ from leypilot.commun.modeles.mesure import (
     RattachementAValider,
     ResumeMesure,
     TransitionMesure,
+    VersionMesure,
 )
 from leypilot.commun.modeles.plateforme import AbonnementPush, JournalDecision, Utilisateur
 
@@ -31,4 +32,5 @@ __all__ = [
     "ResumeMesure",
     "TransitionMesure",
     "Utilisateur",
+    "VersionMesure",
 ]

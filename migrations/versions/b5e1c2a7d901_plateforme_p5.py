@@ -1,7 +1,7 @@
 """plateforme (P5) : utilisateur, abonnement_push, journal_decision non modifiable
 
 Revision ID: b5e1c2a7d901
-Revises: f800c6180500
+Revises: 06a11670a5d1
 Create Date: 2026-12-02 18:00:00
 
 """
@@ -19,7 +19,7 @@ from leypilot.commun.modeles.plateforme import (
 
 # revision identifiers, used by Alembic.
 revision: str = "b5e1c2a7d901"
-down_revision: str | Sequence[str] | None = "f800c6180500"
+down_revision: str | Sequence[str] | None = "06a11670a5d1"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
