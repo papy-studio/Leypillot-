@@ -42,6 +42,9 @@ STATUT_APRES: dict[Evenement, StatutMesure] = {
 STATUTS_INITIAUX = frozenset({S.PROPOSEE, S.VOTEE, S.PUBLIEE})
 STATUTS_FINAUX = frozenset({S.APPLIQUEE, S.ABANDONNEE})
 
+# Événements qui font abandonner une mesure (rejet, suppression, censure).
+EVENEMENTS_ABANDON = frozenset(e for e, statut in STATUT_APRES.items() if statut == S.ABANDONNEE)
+
 # Événements qui complètent une mesure sans jamais changer son statut.
 EVENEMENTS_SANS_TRANSITION = frozenset({Evenement.ADOPTION_AMENDEMENT})
 

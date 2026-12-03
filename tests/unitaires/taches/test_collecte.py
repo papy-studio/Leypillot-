@@ -1,18 +1,24 @@
 from datetime import datetime
+from typing import cast
 from zoneinfo import ZoneInfo
 
 import pytest
+from sqlalchemy.orm import Session
 
 from leypilot.taches.collecte import (
     CibleSenat,
+    SessionFactory,
     creer_planificateur_collecte,
     executer_collectes,
     lire_cibles_senat,
 )
 
+# Ces tests ne touchent pas la base : une fabrique factice suffit.
+SANS_SESSION = cast(SessionFactory, lambda: None)
+
 
 def test_planificateur_ajoute_19h_uniquement_pendant_examen_budget():
-    planificateur = creer_planificateur_collecte(lambda: None, [object()], budget_examen=True)
+    planificateur = creer_planificateur_collecte(SANS_SESSION, [object()], budget_examen=True)
 
     travaux = {travail.id: travail for travail in planificateur.get_jobs()}
 
@@ -27,7 +33,7 @@ def test_planificateur_ajoute_19h_uniquement_pendant_examen_budget():
 
 
 def test_planificateur_ne_cree_pas_le_travail_de_19h_hors_budget():
-    planificateur = creer_planificateur_collecte(lambda: None, [object()])
+    planificateur = creer_planificateur_collecte(SANS_SESSION, [object()])
 
     assert [travail.id for travail in planificateur.get_jobs()] == ["collecte-06h"]
 
@@ -67,7 +73,7 @@ def test_executer_collectes_commite_et_transmet_la_date_de_rattrapage(monkeypatc
     monkeypatch.setattr("leypilot.taches.collecte.datetime", Horloge)
 
     executer_collectes(
-        lambda: session,
+        lambda: cast(Session, session),
         ["jorf", "senat"],
         "Europe/Paris",
         lambda session, connecteur, depuis: appels.append((connecteur, depuis)),

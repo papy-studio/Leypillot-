@@ -297,3 +297,70 @@ def test_amendement_adopte_laisse_la_mesure_proposee(session, fabrique):
         )
     )
     assert vote.transition == S.VOTEE
+
+
+# --- Amendements concurrents (revue du 2026-12-03) ------------------------------------
+
+
+def _amendement(fabrique, identifiant: int, numero: str, nouvelle: str, evenement="depot"):
+    return fabrique(
+        identifiant=identifiant,
+        document_id=100 + identifiant,
+        evenement=evenement,
+        nouvelle_valeur=nouvelle,
+        passage_cite=f"le taux : « 30 % » est remplacé par le taux : « {nouvelle} »",
+        texte_source=(
+            "I. – Au premier alinéa du k du II de l'article 244 quater B du code général des "
+            f"impôts, le taux : « 30 % » est remplacé par le taux : « {nouvelle} »."
+        ),
+        identifiants={"numero_amendement": numero},
+    )
+
+
+def test_un_amendement_concurrent_rejete_n_abandonne_pas_la_reforme(session, fabrique):
+    suivi = SuiviMesures(session)
+    reforme = suivi.traiter(_amendement(fabrique, 1, "I-2211", "20 %"))
+    concurrent = suivi.traiter(_amendement(fabrique, 2, "I-3000", "25 %"))
+    suivi.traiter(_amendement(fabrique, 3, "I-3000", "25 %", evenement="rejet"))
+
+    # Deux propositions de valeurs différentes : deux mesures distinctes.
+    assert concurrent.nouvelle_mesure and concurrent.mesure_id != reforme.mesure_id
+    vivante = session.get(Mesure, reforme.mesure_id)
+    assert vivante.numeros_amendement == ["I-2211"]
+    assert (vivante.nouvelle_valeur, vivante.statut) == ("20 %", S.PROPOSEE)
+    assert session.get(Mesure, concurrent.mesure_id).statut == S.ABANDONNEE
+
+
+def test_amendements_identiques_la_mesure_vit_tant_qu_un_seul_reste(session, fabrique):
+    suivi = SuiviMesures(session)
+    premier = suivi.traiter(_amendement(fabrique, 1, "I-2211", "20 %"))
+    identique = suivi.traiter(_amendement(fabrique, 2, "I-2300", "20 %"))
+    assert identique.mesure_id == premier.mesure_id
+    mesure = session.get(Mesure, premier.mesure_id)
+    assert mesure.numeros_amendement == ["I-2211", "I-2300"]
+
+    suivi.traiter(_amendement(fabrique, 3, "I-2211", "20 %", evenement="rejet"))
+    assert mesure.statut == S.PROPOSEE  # I-2300 porte encore la mesure
+
+    suivi.traiter(_amendement(fabrique, 4, "I-2300", "20 %", evenement="rejet"))
+    assert mesure.statut == S.ABANDONNEE
+
+
+def test_le_rejet_d_un_amendement_n_abandonne_pas_l_article_du_projet(session, fabrique):
+    suivi = SuiviMesures(session)
+    projet = suivi.traiter(fabrique(identifiant=1, identifiants={"dossier_legislatif": "PLF"}))
+    soutien = suivi.traiter(_amendement(fabrique, 2, "I-2211", "20 %"))
+    assert soutien.mesure_id == projet.mesure_id
+
+    suivi.traiter(_amendement(fabrique, 3, "I-2211", "20 %", evenement="rejet"))
+    assert session.get(Mesure, projet.mesure_id).statut == S.PROPOSEE
+
+
+def test_un_rejet_ne_reprend_pas_les_valeurs_de_l_amendement_rejete(session, fabrique):
+    suivi = SuiviMesures(session)
+    projet = suivi.traiter(fabrique(identifiant=1))
+    suivi.traiter(_amendement(fabrique, 2, "I-2211", "20 %"))
+    rejet = _amendement(fabrique, 3, "I-2211", "20 %", evenement="rejet")
+    rejet = rejet.model_copy(update={"nouvelle_valeur": "22 %"})
+    suivi.traiter(rejet)
+    assert session.get(Mesure, projet.mesure_id).nouvelle_valeur == "20 %"

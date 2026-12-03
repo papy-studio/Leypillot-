@@ -33,6 +33,7 @@ from leypilot.commun.modeles.mesure import (
 )
 from leypilot.mesure.dates import DateVigueur, dater
 from leypilot.mesure.etats import (
+    EVENEMENTS_ABANDON,
     STATUTS_FINAUX,
     TransitionInterdite,
     prochain_statut,
@@ -128,7 +129,8 @@ class SuiviMesures:
             if mesure is None:
                 raise RattachementIntrouvable(f"Mesure {decision.mesure_id} introuvable.")
             self._completer_identifiants(mesure, changement)
-            self._reprendre_valeurs(mesure, changement)
+            if changement.evenement not in EVENEMENTS_ABANDON:  # un rejet ne fait pas foi
+                self._reprendre_valeurs(mesure, changement)
             self._appliquer_evenement(mesure, changement, resultat)
 
         self._ajouter_version(mesure, changement, decision)
@@ -173,6 +175,7 @@ class SuiviMesures:
                     dossier_legislatif=m.dossier_legislatif, nor=m.nor, eli=m.eli
                 ),
                 numeros_amendement=frozenset(m.numeros_amendement or []),
+                nouvelle_valeur=m.nouvelle_valeur,
             )
             for m in mesures
         ]
@@ -245,6 +248,18 @@ class SuiviMesures:
     def _appliquer_evenement(
         self, mesure: Mesure, changement: Changement, resultat: ResultatTraitement
     ) -> None:
+        numero = changement.identifiants.numero_amendement
+        if (
+            changement.evenement in EVENEMENTS_ABANDON
+            and numero
+            and self._encore_portee(mesure, numero)
+        ):
+            journal.info(
+                "A3 : amendement %s rejeté, la mesure %s reste portée par un autre texte.",
+                numero,
+                mesure.id,
+            )
+            return
         try:
             nouveau = prochain_statut(mesure.statut, changement.evenement)
         except TransitionInterdite as erreur:
@@ -260,6 +275,23 @@ class SuiviMesures:
         resultat.transition = nouveau
         if nouveau == StatutMesure.PUBLIEE:
             mesure.date_publication = changement.date_document
+
+    def _encore_portee(self, mesure: Mesure, numero_rejete: str) -> bool:
+        """Vrai si un autre amendement non rejeté, ou le texte lui-même, porte la mesure."""
+        vivants: set[str] = set()
+        rejetes = {numero_rejete}
+        portee_par_le_texte = False
+        for version in mesure.versions:
+            changement = Changement.model_validate_json(version.changement_json)
+            numero = changement.identifiants.numero_amendement
+            if version.evenement in EVENEMENTS_ABANDON:
+                if numero:
+                    rejetes.add(numero)
+            elif numero:
+                vivants.add(numero)
+            else:
+                portee_par_le_texte = True
+        return portee_par_le_texte or bool(vivants - rejetes)
 
     def _ajouter_transition(
         self,

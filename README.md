@@ -141,7 +141,7 @@ LLM_CLE_API=<votre clé Groq>
 
 Sans ces valeurs, l'application fonctionne sans LLM : les résumés sont produits par gabarit. L'usage d'un LLM externe sur des textes publics reste à faire valider par Leyton.
 
-Les migrations Alembic sont appliquées au démarrage du conteneur API. Pour activer la collecte, configurer `COLLECTE_ACTIVE=true` et au moins une cible Sénat dans `SENAT_CIBLES` au format `session:texte` (ajouter `:commission` pour une cible en commission). La collecte est planifiée à 06:00, heure `Europe/Paris` par défaut ; `COLLECTE_BUDGET_EXAMEN=true` ajoute le passage de 19:00. Ces options sont désactivées par défaut et la collecte nécessite les modules du lot P1.
+Les migrations Alembic sont appliquées au démarrage du conteneur API. Pour activer la collecte, configurer `COLLECTE_ACTIVE=true` et au moins une cible Sénat dans `SENAT_CIBLES` au format `session:texte` (ajouter `:commission` pour une cible en commission). La collecte est planifiée à 06:00, heure `Europe/Paris` par défaut ; `COLLECTE_BUDGET_EXAMEN=true` ajoute le passage de 19:00. Ces options sont désactivées par défaut et la collecte nécessite les modules du lot P1. Après chaque collecte, le lot 2 traite les changements reçus : rattachement aux mesures, statut, date d'entrée en vigueur et résumé (`leypilot/taches/suivi_mesures.py`, lançable à la main avec `python -m leypilot.taches.suivi_mesures`).
 
 ## État de la plateforme
 
