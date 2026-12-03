@@ -5,8 +5,10 @@ entrées et enregistre les sorties ; la tâche planifiée (``leypilot/taches``)
 enchaîne les deux.
 
 Règles :
+* Entrées : les mesures (table ``mesure``, lot 2) et leurs impacts par client
+  (table ``impact``, lot 3). Les montants viennent de P3, jamais d'un LLM.
 * Regroupement : une alerte par (consultant, mesure, phase). Une nouvelle
-  étape de la mesure (statut, date ou valeur modifiée) met à jour l'alerte
+  étape (statut, date, valeur ou chiffrage de P3 modifié) met à jour l'alerte
   existante (``est_mise_a_jour=True``) ; sans changement, rien n'est émis.
 * Filtre : une NOUVELLE alerte n'est créée que si ``score >= seuil_score``.
   Une alerte déjà ouverte est toujours mise à jour (le consultant suit la mesure).
@@ -55,7 +57,7 @@ class EtatAlerteExistante:
     """Ce qu'on sait d'une alerte déjà en base, pour décider d'une mise à jour."""
 
     statut_mesure: str
-    empreinte_etape: str  # statut|date|nouvelle_valeur au moment de la dernière version
+    empreinte_etape: str  # statut|date|valeur|chiffrage de P3 à la dernière version
 
 
 @dataclass
@@ -64,8 +66,18 @@ class ResultatGeneration:
     ecartees: list[dict] = field(default_factory=list)  # journal : pourquoi une mesure n'a pas été notifiée
 
 
-def empreinte_etape(m: MesureEntrante) -> str:
-    return f"{m.statut}|{m.date_entree_vigueur}|{m.nouvelle_valeur}"
+def _n(d: Optional[Decimal]) -> str:
+    """Forme canonique d'un montant (120000.00 et 120000 donnent la même chaîne)."""
+    return "-" if d is None else format(d.normalize(), "f")
+
+
+def empreinte_etape(m: MesureEntrante, expos: Iterable[ExpositionClient] = ()) -> str:
+    """Change quand la mesure change d'étape OU quand P3 modifie le chiffrage."""
+    expos = list(expos)
+    total_aide = sum((e.aide_exposee_eur for e in expos), Decimal("0"))
+    ecarts = [e.ecart_eur for e in expos if e.ecart_eur is not None]
+    total_ecart = sum(ecarts, Decimal("0")) if ecarts else None
+    return f"{m.statut}|{m.date_entree_vigueur}|{m.nouvelle_valeur}|{len(expos)}|{_n(total_aide)}|{_n(total_ecart)}"
 
 
 def _format_valeur(v) -> str:
@@ -92,7 +104,7 @@ def generer_alertes(
     expositions: Iterable[ExpositionClient],
     parametres: Mapping[int, ParametresConsultant],
     aujourd_hui: date,
-    alertes_existantes: Optional[Mapping[tuple[int, str], EtatAlerteExistante]] = None,
+    alertes_existantes: Optional[Mapping[tuple[int, int], EtatAlerteExistante]] = None,
     nouvelles_deja_creees_aujourdhui: Optional[Mapping[int, int]] = None,
 ) -> ResultatGeneration:
     """Calcule les alertes de phase 1 pour tous les consultants de ``parametres``."""
@@ -100,10 +112,10 @@ def generer_alertes(
     deja = nouvelles_deja_creees_aujourdhui or {}
     mesures = list(mesures)
 
-    # index (consultant, dispositif) -> expositions
-    index: dict[tuple[int, str], list[ExpositionClient]] = defaultdict(list)
+    # index (consultant, mesure) -> impacts chiffrés par P3 sur les clients de ce consultant
+    index: dict[tuple[int, int], list[ExpositionClient]] = defaultdict(list)
     for e in expositions:
-        index[(e.consultant_id, e.dispositif)].append(e)
+        index[(e.consultant_id, e.mesure_id)].append(e)
 
     res = ResultatGeneration()
 
@@ -113,12 +125,12 @@ def generer_alertes(
         for m in mesures:
             cle = (consultant_id, m.id)
             existante = alertes_existantes.get(cle)
-            expos = index.get((consultant_id, m.dispositif), [])
+            expos = index.get((consultant_id, m.id), [])
 
             def ecarter(raison: str) -> None:
                 res.ecartees.append({"consultant_id": consultant_id, "mesure_id": m.id, "raison": raison})
 
-            if existante and existante.empreinte_etape == empreinte_etape(m):
+            if existante and existante.empreinte_etape == empreinte_etape(m, expos):
                 ecarter("aucune nouvelle étape depuis la dernière version")
                 continue
 
@@ -135,7 +147,7 @@ def generer_alertes(
                     ecarter(f"dispositif {m.dispositif} non suivi par le consultant")
                     continue
                 if not expos and not params.inclure_sans_client:
-                    ecarter("aucun client du portefeuille sur ce dispositif")
+                    ecarter("aucun client du portefeuille touché (aucun impact de P3)")
                     continue
 
             alerte = _alerte(m, expos, params, aujourd_hui, consultant_id,
@@ -179,11 +191,12 @@ def _alerte(
     else:
         niveau, raisons = determiner_niveau(m, expos, params, aujourd_hui)
     detail["niveau_raisons"] = raisons
-    detail["empreinte_etape"] = empreinte_etape(m)
+    detail["empreinte_etape"] = empreinte_etape(m, expos)
 
     clients = sorted(
-        (ClientConcerne(client_id=e.client_id, code=e.client_code, raison_sociale=e.raison_sociale,
-                        aide_exposee_eur=e.aide_exposee_eur, profil_complet=e.profil_complet)
+        (ClientConcerne(client_id=e.client_id, raison_sociale=e.raison_sociale,
+                        aide_exposee_eur=e.aide_exposee_eur, ecart_eur=e.ecart_eur,
+                        profil_complet=e.profil_complet)
          for e in expos),
         key=lambda c: c.aide_exposee_eur,
         reverse=True,
@@ -196,6 +209,7 @@ def _alerte(
         score=score,
         statut_mesure=m.statut,
         aide_exposee_eur=sum((c.aide_exposee_eur for c in clients), Decimal("0")),
+        ecart_eur=_somme_ecarts(clients),
         nb_clients=len(clients),
         clients_concernes=clients,
         jours_restants=jours_restants(m, aujourd_hui),
@@ -204,3 +218,8 @@ def _alerte(
         detail_score=detail,
         est_mise_a_jour=mise_a_jour,
     )
+
+
+def _somme_ecarts(clients: list[ClientConcerne]) -> Optional[Decimal]:
+    ecarts = [c.ecart_eur for c in clients if c.ecart_eur is not None]
+    return sum(ecarts, Decimal("0")) if ecarts else None

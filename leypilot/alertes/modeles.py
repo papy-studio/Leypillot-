@@ -1,8 +1,8 @@
 """Contrats de données du lot 4 « Alerter et agir ».
 
-- ``MesureEntrante`` : ce que le lot 4 LIT de P2 (mesures). Format JSON
-  ``{"version_contrat": "1", "mesures": [...]}`` ou liste brute.
-- ``ExpositionClient`` : une ligne de la vue ``v_exposition_client``.
+- ``MesureEntrante`` : une ligne de la table ``mesure`` du lot 2 (id entier).
+- ``ExpositionClient`` : une ligne de la table ``impact`` du lot 3 (montants chiffrés
+  par P3), rattachée à son consultant via ``client``.
 - ``ParametresConsultant`` : seuils réglables par chaque consultant.
 - ``AlerteCalculee`` : ce que le lot 4 ÉCRIT dans la table ``alerte``
   et transmet à P5 (notifications, liste de la semaine).
@@ -34,7 +34,7 @@ class MesureEntrante(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    id: str
+    id: int
     dispositif: Dispositif
     parametre: str
     ancienne_valeur: Optional[Union[float, str]] = None
@@ -52,14 +52,14 @@ class MesureEntrante(BaseModel):
 
 
 class ExpositionClient(BaseModel):
-    """Exposition d'un client à un dispositif (dernière aide déclarée)."""
+    """Impact d'une mesure sur un client (table ``impact`` du lot 3)."""
 
     consultant_id: int
+    mesure_id: int
     client_id: int
-    client_code: str
     raison_sociale: str
-    dispositif: Dispositif
     aide_exposee_eur: Decimal = Decimal("0")
+    ecart_eur: Optional[Decimal] = None     # None tant que P3 n'a pas chiffré
     profil_complet: bool = True
 
 
@@ -96,9 +96,9 @@ class ParametresConsultantMaj(BaseModel):
 
 class ClientConcerne(BaseModel):
     client_id: int
-    code: str
     raison_sociale: str
     aide_exposee_eur: Decimal
+    ecart_eur: Optional[Decimal] = None
     profil_complet: bool = True
 
 
@@ -106,12 +106,13 @@ class AlerteCalculee(BaseModel):
     """Alerte produite par le moteur, prête à être enregistrée (upsert)."""
 
     consultant_id: int
-    mesure_id: str
+    mesure_id: int
     phase: Phase = "changement"
     niveau: Niveau
     score: float
     statut_mesure: str
     aide_exposee_eur: Decimal
+    ecart_eur: Optional[Decimal] = None   # somme des écarts chiffrés par P3 (None si aucun)
     nb_clients: int
     clients_concernes: list[ClientConcerne]
     jours_restants: Optional[int]
