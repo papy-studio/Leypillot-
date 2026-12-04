@@ -22,33 +22,28 @@ Règles :
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
-from typing import Iterable, Mapping, Optional
+from typing import cast
 
 from .modeles import (
     AlerteCalculee,
     ClientConcerne,
     ExpositionClient,
     MesureEntrante,
+    Niveau,
     ParametresConsultant,
 )
 from .seuil import STATUTS_FERMES, calculer_score, determiner_niveau, jours_restants
 
 LIBELLES_STATUT = {
-    "deposee": "déposée",
-    "adoptee_commission": "adoptée en commission",
-    "adoptee_premiere_lecture": "adoptée en 1re lecture",
-    "adoptee_seconde_lecture": "adoptée en 2e lecture",
-    "commission_mixte_paritaire": "en commission mixte paritaire",
-    "votee_definitivement": "votée définitivement",
-    "promulguee": "promulguée",
-    "publiee_jo": "publiée au JO",
-    "en_vigueur": "en vigueur",
+    "proposee": "proposée",
+    "votee": "votée",
+    "publiee": "publiée au JO",
+    "appliquee": "en vigueur",
     "abandonnee": "abandonnée",
-    "censuree": "censurée",
-    "rejetee": "rejetée",
 }
 
 
@@ -63,10 +58,12 @@ class EtatAlerteExistante:
 @dataclass
 class ResultatGeneration:
     alertes: list[AlerteCalculee] = field(default_factory=list)
-    ecartees: list[dict] = field(default_factory=list)  # journal : pourquoi une mesure n'a pas été notifiée
+    ecartees: list[dict] = field(
+        default_factory=list
+    )  # journal : pourquoi une mesure n'a pas été notifiée
 
 
-def _n(d: Optional[Decimal]) -> str:
+def _n(d: Decimal | None) -> str:
     """Forme canonique d'un montant (120000.00 et 120000 donnent la même chaîne)."""
     return "-" if d is None else format(d.normalize(), "f")
 
@@ -77,7 +74,8 @@ def empreinte_etape(m: MesureEntrante, expos: Iterable[ExpositionClient] = ()) -
     total_aide = sum((e.aide_exposee_eur for e in expos), Decimal("0"))
     ecarts = [e.ecart_eur for e in expos if e.ecart_eur is not None]
     total_ecart = sum(ecarts, Decimal("0")) if ecarts else None
-    return f"{m.statut}|{m.date_entree_vigueur}|{m.nouvelle_valeur}|{len(expos)}|{_n(total_aide)}|{_n(total_ecart)}"
+    parties = (m.statut, m.date_entree_vigueur, m.nouvelle_valeur, len(expos))
+    return "|".join(map(str, parties)) + f"|{_n(total_aide)}|{_n(total_ecart)}"
 
 
 def _format_valeur(v) -> str:
@@ -104,8 +102,8 @@ def generer_alertes(
     expositions: Iterable[ExpositionClient],
     parametres: Mapping[int, ParametresConsultant],
     aujourd_hui: date,
-    alertes_existantes: Optional[Mapping[tuple[int, int], EtatAlerteExistante]] = None,
-    nouvelles_deja_creees_aujourdhui: Optional[Mapping[int, int]] = None,
+    alertes_existantes: Mapping[tuple[int, int], EtatAlerteExistante] | None = None,
+    nouvelles_deja_creees_aujourdhui: Mapping[int, int] | None = None,
 ) -> ResultatGeneration:
     """Calcule les alertes de phase 1 pour tous les consultants de ``parametres``."""
     alertes_existantes = alertes_existantes or {}
@@ -127,8 +125,10 @@ def generer_alertes(
             existante = alertes_existantes.get(cle)
             expos = index.get((consultant_id, m.id), [])
 
-            def ecarter(raison: str) -> None:
-                res.ecartees.append({"consultant_id": consultant_id, "mesure_id": m.id, "raison": raison})
+            def ecarter(raison: str, consultant_id: int = consultant_id, m=m) -> None:
+                res.ecartees.append(
+                    {"consultant_id": consultant_id, "mesure_id": m.id, "raison": raison}
+                )
 
             if existante and existante.empreinte_etape == empreinte_etape(m, expos):
                 ecarter("aucune nouvelle étape depuis la dernière version")
@@ -136,8 +136,17 @@ def generer_alertes(
 
             if m.statut in STATUTS_FERMES:
                 if existante:
-                    res.alertes.append(_alerte(m, expos, params, aujourd_hui, consultant_id,
-                                               forcer_information=True, mise_a_jour=True))
+                    res.alertes.append(
+                        _alerte(
+                            m,
+                            expos,
+                            params,
+                            aujourd_hui,
+                            consultant_id,
+                            forcer_information=True,
+                            mise_a_jour=True,
+                        )
+                    )
                 else:
                     ecarter(f"mesure {m.statut} sans alerte ouverte")
                 continue
@@ -150,8 +159,9 @@ def generer_alertes(
                     ecarter("aucun client du portefeuille touché (aucun impact de P3)")
                     continue
 
-            alerte = _alerte(m, expos, params, aujourd_hui, consultant_id,
-                             mise_a_jour=existante is not None)
+            alerte = _alerte(
+                m, expos, params, aujourd_hui, consultant_id, mise_a_jour=existante is not None
+            )
 
             if existante:
                 res.alertes.append(alerte)
@@ -162,13 +172,23 @@ def generer_alertes(
 
         # plafond de volume sur les nouvelles alertes « information »
         urgentes = [a for a in candidates_nouvelles if a.niveau == "urgent"]
-        infos = sorted((a for a in candidates_nouvelles if a.niveau == "information"),
-                       key=lambda a: a.score, reverse=True)
+        infos = sorted(
+            (a for a in candidates_nouvelles if a.niveau == "information"),
+            key=lambda a: a.score,
+            reverse=True,
+        )
         if params.max_alertes_par_jour is not None:
-            places = max(0, params.max_alertes_par_jour - deja.get(consultant_id, 0) - len(urgentes))
+            places = max(
+                0, params.max_alertes_par_jour - deja.get(consultant_id, 0) - len(urgentes)
+            )
             for a in infos[places:]:
-                res.ecartees.append({"consultant_id": consultant_id, "mesure_id": a.mesure_id,
-                                     "raison": f"plafond de {params.max_alertes_par_jour} alertes/jour atteint"})
+                res.ecartees.append(
+                    {
+                        "consultant_id": consultant_id,
+                        "mesure_id": a.mesure_id,
+                        "raison": f"plafond de {params.max_alertes_par_jour} alertes/jour atteint",
+                    }
+                )
             infos = infos[:places]
         res.alertes.extend(urgentes + infos)
 
@@ -194,10 +214,16 @@ def _alerte(
     detail["empreinte_etape"] = empreinte_etape(m, expos)
 
     clients = sorted(
-        (ClientConcerne(client_id=e.client_id, raison_sociale=e.raison_sociale,
-                        aide_exposee_eur=e.aide_exposee_eur, ecart_eur=e.ecart_eur,
-                        profil_complet=e.profil_complet)
-         for e in expos),
+        (
+            ClientConcerne(
+                client_id=e.client_id,
+                raison_sociale=e.raison_sociale,
+                aide_exposee_eur=e.aide_exposee_eur,
+                ecart_eur=e.ecart_eur,
+                profil_complet=e.profil_complet,
+            )
+            for e in expos
+        ),
         key=lambda c: c.aide_exposee_eur,
         reverse=True,
     )
@@ -205,7 +231,7 @@ def _alerte(
         consultant_id=consultant_id,
         mesure_id=m.id,
         phase="changement",
-        niveau=niveau,
+        niveau=cast(Niveau, niveau),
         score=score,
         statut_mesure=m.statut,
         aide_exposee_eur=sum((c.aide_exposee_eur for c in clients), Decimal("0")),
@@ -220,6 +246,6 @@ def _alerte(
     )
 
 
-def _somme_ecarts(clients: list[ClientConcerne]) -> Optional[Decimal]:
+def _somme_ecarts(clients: list[ClientConcerne]) -> Decimal | None:
     ecarts = [c.ecart_eur for c in clients if c.ecart_eur is not None]
     return sum(ecarts, Decimal("0")) if ecarts else None

@@ -1,24 +1,42 @@
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Any
 
 import pytest
 
 from leypilot.alertes.generateur import EtatAlerteExistante, empreinte_etape, generer_alertes
-from leypilot.alertes.modeles import AvisAlerte, ExpositionClient, MesureEntrante, ParametresConsultant
+from leypilot.alertes.modeles import (
+    AvisAlerte,
+    ExpositionClient,
+    MesureEntrante,
+    ParametresConsultant,
+)
 
 AUJ = date(2026, 11, 28)
 
 
-def mesure(id=1, dispositif="CII", statut="votee_definitivement", jours=42, **kw):
-    return MesureEntrante(id=id, dispositif=dispositif, parametre="taux", ancienne_valeur="30 %",
-                          nouvelle_valeur="20 %", statut=statut,
-                          date_entree_vigueur=AUJ + timedelta(days=jours) if jours is not None else None, **kw)
+def mesure(id=1, dispositif: Any = "CII", statut="votee", jours: int | None = 42, **kw):
+    return MesureEntrante(
+        id=id,
+        dispositif=dispositif,
+        parametre="taux",
+        ancienne_valeur="30 %",
+        nouvelle_valeur="20 %",
+        statut=statut,
+        date_entree_vigueur=AUJ + timedelta(days=jours) if jours is not None else None,
+        **kw,
+    )
 
 
 def expo(cid, client_id, aide, mesure_id=1, ecart=None):
-    return ExpositionClient(consultant_id=cid, mesure_id=mesure_id, client_id=client_id,
-                            raison_sociale=f"Client {client_id}", aide_exposee_eur=Decimal(aide),
-                            ecart_eur=None if ecart is None else Decimal(ecart))
+    return ExpositionClient(
+        consultant_id=cid,
+        mesure_id=mesure_id,
+        client_id=client_id,
+        raison_sociale=f"Client {client_id}",
+        aide_exposee_eur=Decimal(aide),
+        ecart_eur=None if ecart is None else Decimal(ecart),
+    )
 
 
 def params(cid=1, **kw):
@@ -62,7 +80,7 @@ def test_ecart_absent_tant_que_p3_n_a_pas_chiffre():
 
 def test_seuil_score_du_consultant_filtre():
     expos = [expo(1, 1, 5000)]
-    m = mesure(statut="deposee", jours=None)
+    m = mesure(statut="proposee", jours=None)
     assert generer_alertes([m], expos, params(seuil_score=10), AUJ).alertes
     res = generer_alertes([m], expos, params(seuil_score=90), AUJ)
     assert not res.alertes
@@ -81,22 +99,31 @@ def test_inclure_sans_client():
 
 
 def test_plafond_journalier_garde_les_meilleures_et_jamais_les_urgentes():
-    expos = [expo(1, 1, 120000, mesure_id=1), expo(1, 2, 30000, mesure_id=2), expo(1, 3, 30000, mesure_id=3)]
+    expos = [
+        expo(1, 1, 120000, mesure_id=1),
+        expo(1, 2, 30000, mesure_id=2),
+        expo(1, 3, 30000, mesure_id=3),
+    ]
     mesures = [
-        mesure(1),                                                   # urgente
-        mesure(2, "CIR", statut="adoptee_premiere_lecture"),
-        mesure(3, "JEI", statut="deposee", jours=None),
+        mesure(1),  # urgente
+        mesure(2, "CIR", statut="proposee"),
+        mesure(3, "JEI", statut="proposee", jours=None),
     ]
     res = generer_alertes(mesures, expos, params(max_alertes_par_jour=1, seuil_score=0), AUJ)
-    assert {a.mesure_id for a in res.alertes} == {1}   # l'urgente passe, la seule place est prise
+    assert {a.mesure_id for a in res.alertes} == {1}  # l'urgente passe, la seule place est prise
     res = generer_alertes(mesures, expos, params(max_alertes_par_jour=2, seuil_score=0), AUJ)
     assert {a.mesure_id for a in res.alertes} == {1, 2}
 
 
 def test_plafond_tient_compte_des_alertes_deja_creees():
-    m = mesure(2, "CIR", statut="adoptee_premiere_lecture")
-    res = generer_alertes([m], [expo(1, 2, 30000, mesure_id=2)], params(max_alertes_par_jour=2, seuil_score=0),
-                          AUJ, nouvelles_deja_creees_aujourdhui={1: 2})
+    m = mesure(2, "CIR", statut="proposee")
+    res = generer_alertes(
+        [m],
+        [expo(1, 2, 30000, mesure_id=2)],
+        params(max_alertes_par_jour=2, seuil_score=0),
+        AUJ,
+        nouvelles_deja_creees_aujourdhui={1: 2},
+    )
     assert not res.alertes
 
 
@@ -107,18 +134,23 @@ def test_regroupement_pas_de_doublon_sans_nouvelle_etape():
 
 
 def test_regroupement_mise_a_jour_a_la_nouvelle_etape():
-    avant, expos = mesure(statut="adoptee_premiere_lecture"), [expo(1, 1, 120000)]
-    res = generer_alertes([mesure(statut="promulguee")], expos, params(seuil_score=100), AUJ,
-                          alertes_existantes=existante(avant, expos))
+    avant, expos = mesure(statut="proposee"), [expo(1, 1, 120000)]
+    res = generer_alertes(
+        [mesure(statut="publiee")],
+        expos,
+        params(seuil_score=100),
+        AUJ,
+        alertes_existantes=existante(avant, expos),
+    )
     assert len(res.alertes) == 1
-    assert res.alertes[0].est_mise_a_jour            # mise à jour même sous le seuil
-    assert res.alertes[0].statut_mesure == "promulguee"
+    assert res.alertes[0].est_mise_a_jour  # mise à jour même sous le seuil
+    assert res.alertes[0].statut_mesure == "publiee"
 
 
 def test_mise_a_jour_quand_p3_rechiffre_sans_que_la_mesure_change():
     m = mesure()
     avant = [expo(1, 1, 120000)]
-    apres = [expo(1, 1, 120000, ecart=40000)]          # P3 vient de chiffrer l'écart
+    apres = [expo(1, 1, 120000, ecart=40000)]  # P3 vient de chiffrer l'écart
     res = generer_alertes([m], apres, params(), AUJ, alertes_existantes=existante(m, avant))
     assert len(res.alertes) == 1 and res.alertes[0].est_mise_a_jour
     assert res.alertes[0].ecart_eur == Decimal("40000")
@@ -143,5 +175,5 @@ def test_mesure_a_verifier_signalee_dans_le_titre():
 
 def test_avis_pas_utile_exige_un_motif():
     with pytest.raises(ValueError):
-        AvisAlerte(utile=False)
-    assert AvisAlerte(utile=False, motif="deja_connu").motif == "deja_connu"
+        AvisAlerte(utile=False, commentaire=None)
+    assert AvisAlerte(utile=False, motif="deja_connu", commentaire=None).motif == "deja_connu"

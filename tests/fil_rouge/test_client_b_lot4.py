@@ -15,23 +15,60 @@ from leypilot.alertes.modeles import ExpositionClient, MesureEntrante, Parametre
 
 AUJ = date(2026, 11, 28)
 MESURE_CII = MesureEntrante(
-    id=101, dispositif="CII", parametre="taux", ancienne_valeur="30 %", nouvelle_valeur="20 %",
-    statut="votee_definitivement", date_entree_vigueur=AUJ + timedelta(days=42), date_certaine=True,
-    resume="Le taux du crédit d'impôt innovation passe de 30 % à 20 %.")
+    id=101,
+    dispositif="CII",
+    parametre="taux",
+    ancienne_valeur="30 %",
+    nouvelle_valeur="20 %",
+    statut="votee",
+    date_entree_vigueur=AUJ + timedelta(days=42),
+    date_certaine=True,
+    resume="Le taux du crédit d'impôt innovation passe de 30 % à 20 %.",
+)
 MESURE_CIR_DEPOSEE = MesureEntrante(
-    id=102, dispositif="CIR", parametre="plafond_depenses", ancienne_valeur=100000000,
-    nouvelle_valeur=80000000, statut="deposee", date_entree_vigueur=AUJ + timedelta(days=400))
+    id=102,
+    dispositif="CIR",
+    parametre="plafond_depenses",
+    ancienne_valeur=100000000,
+    nouvelle_valeur=80000000,
+    statut="proposee",
+    date_entree_vigueur=AUJ + timedelta(days=400),
+)
 
-# impacts tels que P3 les écrit : B (consultant 1), un autre client du même consultant, un client du consultant 2
+# impacts tels que P3 les écrit : B (consultant 1), un autre client du même consultant,
+# un client du consultant 2
 IMPACTS = [
-    ExpositionClient(consultant_id=1, mesure_id=101, client_id=1, raison_sociale="Client B — Atelier Boréal SAS",
-                     aide_exposee_eur=Decimal("120000"), ecart_eur=Decimal("40000")),
-    ExpositionClient(consultant_id=1, mesure_id=101, client_id=4, raison_sociale="Client D",
-                     aide_exposee_eur=Decimal("30000"), ecart_eur=Decimal("10000")),
-    ExpositionClient(consultant_id=2, mesure_id=101, client_id=9, raison_sociale="Client I",
-                     aide_exposee_eur=Decimal("20000"), ecart_eur=Decimal("6000")),
-    ExpositionClient(consultant_id=1, mesure_id=102, client_id=1, raison_sociale="Client B — Atelier Boréal SAS",
-                     aide_exposee_eur=Decimal("5000")),
+    ExpositionClient(
+        consultant_id=1,
+        mesure_id=101,
+        client_id=1,
+        raison_sociale="Client B — Atelier Boréal SAS",
+        aide_exposee_eur=Decimal("120000"),
+        ecart_eur=Decimal("40000"),
+    ),
+    ExpositionClient(
+        consultant_id=1,
+        mesure_id=101,
+        client_id=4,
+        raison_sociale="Client D",
+        aide_exposee_eur=Decimal("30000"),
+        ecart_eur=Decimal("10000"),
+    ),
+    ExpositionClient(
+        consultant_id=2,
+        mesure_id=101,
+        client_id=9,
+        raison_sociale="Client I",
+        aide_exposee_eur=Decimal("20000"),
+        ecart_eur=Decimal("6000"),
+    ),
+    ExpositionClient(
+        consultant_id=1,
+        mesure_id=102,
+        client_id=1,
+        raison_sociale="Client B — Atelier Boréal SAS",
+        aide_exposee_eur=Decimal("5000"),
+    ),
 ]
 PARAMS = {c: ParametresConsultant(consultant_id=c) for c in (1, 2, 3)}
 
@@ -63,6 +100,6 @@ def test_notification_du_client_b_40000_euros_six_semaines():
     a = next(x for x in _alertes() if x.mesure_id == 101 and x.consultant_id == 1)
     el = notifier.vers_element(7, a)
     client, montant = notifier.client_principal(el["clients_concernes"])
-    assert client.startswith("Client B")
+    assert client is not None and client.startswith("Client B")
     assert montant == 40000.0
     assert notifier.semaines_restantes(el["jours_restants"]) == 6

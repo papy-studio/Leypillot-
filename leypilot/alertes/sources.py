@@ -19,28 +19,37 @@ COLONNES_MESURE: dict[str, str | None] = {
     "nouvelle_valeur": "nouvelle_valeur",
     "statut": "statut",
     "date_entree_vigueur": "date_entree_vigueur",
-    "resume": "resume",                    # résumé vérifié de P2
-    "date_certaine": "date_certaine",      # optionnel
-    "a_verifier": "a_verifier",            # optionnel
 }
-_DEFAUT_MESURE = {"date_certaine": "false", "a_verifier": "false", "resume": "NULL",
-                  "ancienne_valeur": "NULL", "nouvelle_valeur": "NULL"}
+
+# Champs calculés à partir d'autres colonnes ou tables du lot 2.
+EXPRESSIONS_MESURE: dict[str, str] = {
+    # dernier résumé produit (hors résumé provisoire en attente du LLM)
+    "resume": (
+        "(SELECT r.texte FROM resume r WHERE r.mesure_id = m.id AND NOT r.en_attente "
+        "ORDER BY r.id DESC LIMIT 1)"
+    ),
+    "date_certaine": "coalesce(m.nature_date = 'certaine', false)",
+    "a_verifier": "m.a_revoir",
+}
+_DEFAUT_MESURE = {"ancienne_valeur": "NULL", "nouvelle_valeur": "NULL"}
 
 # --- tables impact et client (lot 3) ------------------------------------------------------
 TABLE_IMPACT = "impact"
 COLONNES_IMPACT: dict[str, str | None] = {
     "mesure_id": "mesure_id",
     "client_id": "client_id",
-    "aide_exposee": "aide_exposee",        # euros, aide sous la loi actuelle
-    "ecart": "ecart",                      # euros en jeu (ex. 40 000 pour le client B)
+    "aide_exposee": "aide_exposee",  # euros, aide sous la loi actuelle
+    "ecart": "ecart",  # euros en jeu (ex. 40 000 pour le client B)
     "statut_chiffrage": "statut_chiffrage",
+    "profil_incomplet": "profil_incomplet",  # booléen posé par P3
 }
-STATUT_CHIFFRAGE_PROFIL_INCOMPLET = "profil_incomplet"
+# Statut posé par P3 quand le client n'est pas touché par la mesure : pas d'exposition.
+STATUT_CHIFFRAGE_NON_CONCERNE = "non_concerne"
 
 TABLE_CLIENT = "client"
 COLONNES_CLIENT: dict[str, str] = {
     "id": "id",
-    "consultant_id": "consultant_id",      # propriétaire du portefeuille (sert aussi à la RLS)
+    "consultant_id": "consultant_id",  # propriétaire du portefeuille (sert aussi à la RLS)
     "raison_sociale": "raison_sociale",
 }
 
@@ -50,10 +59,10 @@ COLONNES_JOURNAL: dict[str, str] = {
     "id": "id",
     "action_id": "action_id",
     "decision": "decision",
-    "reporter_au": "reporter_au",          # date de remise dans la liste si « Reporter »
-    "date": "decide_le",                   # horodatage de la décision (pour trouver la dernière)
+    "reporter_au": "reporter_au",  # date de remise dans la liste si « Reporter »
+    "date": "decide_le",  # horodatage de la décision (pour trouver la dernière)
 }
-DECISION_REPORTER = "reporter"             # valeur stockée pour « Reporter »
+DECISION_REPORTER = "reporter"  # valeur stockée pour « Reporter »
 
 
 def _col(table_alias: str, mapping: dict, cle: str, defauts: dict | None = None) -> str:
@@ -64,23 +73,27 @@ def _col(table_alias: str, mapping: dict, cle: str, defauts: dict | None = None)
 
 
 def sql_mesures() -> str:
-    cols = ", ".join(_col("m", COLONNES_MESURE, k, _DEFAUT_MESURE) for k in COLONNES_MESURE)
-    return f"SELECT {cols} FROM {TABLE_MESURE} m"
+    cols = [_col("m", COLONNES_MESURE, k, _DEFAUT_MESURE) for k in COLONNES_MESURE]
+    cols += [f"{expression} AS {cle}" for cle, expression in EXPRESSIONS_MESURE.items()]
+    return f"SELECT {', '.join(cols)} FROM {TABLE_MESURE} m"
 
 
 def sql_expositions() -> str:
-    """Une ligne par (mesure, client concerné) : montants chiffrés par P3, portefeuille via client."""
+    """Une ligne par (mesure, client concerné).
+
+    Montants chiffrés par P3 ; le portefeuille vient de ``client.consultant_id``."""
     i, c = COLONNES_IMPACT, COLONNES_CLIENT
     return f"""
-        SELECT c.{c['consultant_id']} AS consultant_id,
-               i.{i['mesure_id']}     AS mesure_id,
-               c.{c['id']}            AS client_id,
-               c.{c['raison_sociale']} AS raison_sociale,
-               coalesce(i.{i['aide_exposee']}, 0) AS aide_exposee_eur,
-               i.{i['ecart']}         AS ecart_eur,
-               (coalesce(i.{i['statut_chiffrage']}, '') <> '{STATUT_CHIFFRAGE_PROFIL_INCOMPLET}') AS profil_complet
+        SELECT c.{c["consultant_id"]} AS consultant_id,
+               i.{i["mesure_id"]}     AS mesure_id,
+               c.{c["id"]}            AS client_id,
+               c.{c["raison_sociale"]} AS raison_sociale,
+               coalesce(i.{i["aide_exposee"]}, 0) AS aide_exposee_eur,
+               i.{i["ecart"]}         AS ecart_eur,
+               NOT coalesce(i.{i["profil_incomplet"]}, false) AS profil_complet
         FROM {TABLE_IMPACT} i
-        JOIN {TABLE_CLIENT} c ON c.{c['id']} = i.{i['client_id']}
+        JOIN {TABLE_CLIENT} c ON c.{c["id"]} = i.{i["client_id"]}
+        WHERE coalesce(i.{i["statut_chiffrage"]}, '') <> '{STATUT_CHIFFRAGE_NON_CONCERNE}'
     """
 
 
@@ -93,10 +106,10 @@ def sql_actions_a_traiter() -> str:
                a.echeance, d.decision AS derniere_decision, d.reporter_au
         FROM action a
         LEFT JOIN LATERAL (
-            SELECT jd.{j['decision']} AS decision, jd.{j['reporter_au']} AS reporter_au
+            SELECT jd.{j["decision"]} AS decision, jd.{j["reporter_au"]} AS reporter_au
             FROM {TABLE_JOURNAL} jd
-            WHERE jd.{j['action_id']} = a.id
-            ORDER BY jd.{j['date']} DESC, jd.{j['id']} DESC
+            WHERE jd.{j["action_id"]} = a.id
+            ORDER BY jd.{j["date"]} DESC, jd.{j["id"]} DESC
             LIMIT 1
         ) d ON true
         WHERE a.consultant_id = :cid

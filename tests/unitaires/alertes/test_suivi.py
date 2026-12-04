@@ -1,14 +1,21 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from leypilot.alertes.modeles import ParametresConsultant
 from leypilot.alertes.suivi import AlerteSuivie, alertes_a_relancer, part_alertes_utiles
 
-T0 = datetime(2026, 11, 28, 8, tzinfo=timezone.utc)
+T0 = datetime(2026, 11, 28, 8, tzinfo=UTC)
 
 
 def alerte(id=1, niveau="urgent", version=1, nb_relances=0, derniere=None):
-    return AlerteSuivie(id=id, consultant_id=1, niveau=niveau, version=version, mis_a_jour_le=T0,
-                        nb_relances=nb_relances, derniere_relance_le=derniere)
+    return AlerteSuivie(
+        id=id,
+        consultant_id=1,
+        niveau=niveau,
+        version=version,
+        mis_a_jour_le=T0,
+        nb_relances=nb_relances,
+        derniere_relance_le=derniere,
+    )
 
 
 P = {1: ParametresConsultant(consultant_id=1, relance_heures=24, nb_relances_max=2)}

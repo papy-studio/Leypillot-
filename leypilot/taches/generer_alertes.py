@@ -17,8 +17,7 @@ import argparse
 import logging
 import os
 import sys
-from datetime import date, datetime, timezone
-from typing import Optional
+from datetime import UTC, date, datetime
 
 from leypilot.alertes import depot, notifier
 from leypilot.alertes.generateur import generer_alertes
@@ -32,8 +31,10 @@ def _engine():
 
     url = os.environ.get("LEYPILOT_DATABASE_URL")
     if not url:
-        raise SystemExit("LEYPILOT_DATABASE_URL non défini "
-                         "(ex. postgresql+psycopg://leypilot_batch@localhost/leypilot)")
+        raise SystemExit(
+            "LEYPILOT_DATABASE_URL non défini "
+            "(ex. postgresql+psycopg://leypilot_batch@localhost/leypilot)"
+        )
     return create_engine(url)
 
 
@@ -57,7 +58,7 @@ def cmd_generer(a: argparse.Namespace) -> int:
     for e in res.ecartees:
         log.debug("écartée : %s", e)
 
-    elements = [notifier.vers_element(i, al) for i, al in zip(ids, res.alertes)]
+    elements = [notifier.vers_element(i, al) for i, al in zip(ids, res.alertes, strict=True)]
     with Session(engine) as session:
         envoyees, echecs = notifier.envoyer_alertes_urgentes(session, elements)
         session.commit()
@@ -71,14 +72,21 @@ def cmd_relancer(a: argparse.Namespace) -> int:
 
     engine = _engine()
     with Session(engine) as session, session.begin():
-        rows = session.execute(text("""
-            SELECT id, consultant_id, niveau, version, mis_a_jour_le, nb_relances, derniere_relance_le
+        rows = session.execute(
+            text("""
+            SELECT id, consultant_id, niveau, version, mis_a_jour_le, nb_relances,
+                   derniere_relance_le
             FROM alerte WHERE niveau = 'urgent'
-        """)).mappings()
+        """)
+        ).mappings()
         alertes = [AlerteSuivie(**r) for r in rows]
-        lues = {r[0]: r[1] for r in session.execute(
-            text("SELECT alerte_id, max(version_lue) FROM lecture_alerte GROUP BY alerte_id"))}
-        ids = alertes_a_relancer(alertes, lues, depot.lire_parametres(session), datetime.now(timezone.utc))
+        lues = {
+            r[0]: r[1]
+            for r in session.execute(
+                text("SELECT alerte_id, max(version_lue) FROM lecture_alerte GROUP BY alerte_id")
+            )
+        }
+        ids = alertes_a_relancer(alertes, lues, depot.lire_parametres(session), datetime.now(UTC))
         depot.marquer_relancees(session, ids)
         elements = depot.lire_alertes_par_ids(session, ids)
     log.info("%d alerte(s) urgente(s) à relancer", len(ids))
@@ -90,10 +98,15 @@ def cmd_relancer(a: argparse.Namespace) -> int:
     return 1 if echecs else 0
 
 
-def main(argv: Optional[list[str]] = None) -> int:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s",
-                        stream=sys.stderr)
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+        stream=sys.stderr,
+    )
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = p.add_subparsers(dest="commande", required=True)
 
     g = sub.add_parser("generer", help="mesures + impacts -> alertes -> notifications urgentes")

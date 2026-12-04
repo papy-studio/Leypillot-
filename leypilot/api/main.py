@@ -13,6 +13,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from leypilot.api import (
+    routes_alertes,
     routes_auth,
     routes_decisions,
     routes_mesures,
@@ -61,6 +62,7 @@ app = FastAPI(title="Leypilot", version="0.1.0", lifespan=lifespan)
 
 for module in (routes_auth, routes_mesures, routes_decisions, routes_push, routes_supervision):
     app.include_router(module.routeur)
+app.include_router(routes_alertes.router)  # lot 4
 
 
 @app.get("/sante")

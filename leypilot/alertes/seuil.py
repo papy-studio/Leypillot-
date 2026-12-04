@@ -21,41 +21,38 @@ Aucun montant ne vient du LLM : l'aide exposée est l'aide DÉCLARÉE du client.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
-from typing import Iterable, Optional, Union
 
 from .modeles import ExpositionClient, MesureEntrante, ParametresConsultant
 
 POIDS = {"statut": 0.35, "ampleur": 0.25, "exposition": 0.25, "proximite": 0.15}
 
-# Statuts de la machine à états de P2 -> avancement (0 à 1).
-# À aligner avec la liste définitive de P2 (table transition_mesure).
+# Statuts de la machine à états du lot 2 (``leypilot.mesure.schemas.StatutMesure``)
+# -> avancement (0 à 1). Un amendement adopté laisse la mesure « proposee ».
 POIDS_STATUT: dict[str, float] = {
-    "deposee": 0.20,
-    "adoptee_commission": 0.30,
-    "adoptee_premiere_lecture": 0.45,
-    "adoptee_seconde_lecture": 0.55,
-    "commission_mixte_paritaire": 0.65,
-    "votee_definitivement": 0.75,
-    "promulguee": 0.90,
-    "publiee_jo": 1.00,
-    "en_vigueur": 1.00,
+    "proposee": 0.30,
+    "votee": 0.75,
+    "publiee": 1.00,
+    "appliquee": 1.00,
 }
 POIDS_STATUT_INCONNU = 0.30
 
-STATUTS_VOTES = frozenset({"votee_definitivement", "promulguee", "publiee_jo", "en_vigueur"})
-STATUTS_FERMES = frozenset({"abandonnee", "censuree", "rejetee"})
+STATUTS_VOTES = frozenset({"votee", "publiee", "appliquee"})
+STATUTS_FERMES = frozenset({"abandonnee"})  # rejet, suppression ou censure
 
-AMPLEUR_NON_NUMERIQUE = 0.5   # changement de condition (texte), ampleur inconnue
+AMPLEUR_NON_NUMERIQUE = 0.5  # changement de condition (texte), ampleur inconnue
 PROXIMITE_DATE_INCONNUE = 0.3
 HORIZON_PROXIMITE_JOURS = 180
 
 _NOMBRE = re.compile(r"-?\d+(?:[.,]\d+)?")
 
 
-def valeur_numerique(v: Optional[Union[float, int, str]]) -> Optional[float]:
-    """'30 %' -> 0.30 ; '0,3' -> 0.3 ; 400000 -> 400000.0 ; 'moins de 8 ans' -> 8.0 ; None -> None."""
+def valeur_numerique(v: float | int | str | None) -> float | None:
+    """Valeur numérique d'un paramètre, ou None.
+
+    '30 %' -> 0.30 ; '0,3' -> 0.3 ; 400000 -> 400000.0 ; 'moins de 8 ans' -> 8.0."""
     if v is None:
         return None
     if isinstance(v, (int, float)):
@@ -81,13 +78,13 @@ def ampleur(mesure: MesureEntrante) -> float:
     return min(1.0, abs(nouveau - ancien) / abs(ancien))
 
 
-def jours_restants(mesure: MesureEntrante, aujourd_hui: date) -> Optional[int]:
+def jours_restants(mesure: MesureEntrante, aujourd_hui: date) -> int | None:
     if mesure.date_entree_vigueur is None:
         return None
     return (mesure.date_entree_vigueur - aujourd_hui).days
 
 
-def proximite(jours: Optional[int]) -> float:
+def proximite(jours: int | None) -> float:
     if jours is None:
         return PROXIMITE_DATE_INCONNUE
     if jours <= 0:

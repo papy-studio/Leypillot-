@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Iterable, Mapping, Optional
 
 from .modeles import ParametresConsultant
 
@@ -17,12 +17,12 @@ class AlerteSuivie:
     version: int
     mis_a_jour_le: datetime
     nb_relances: int
-    derniere_relance_le: Optional[datetime]
+    derniere_relance_le: datetime | None
 
 
 def alertes_a_relancer(
     alertes: Iterable[AlerteSuivie],
-    versions_lues: Mapping[int, int],          # alerte_id -> version lue
+    versions_lues: Mapping[int, int],  # alerte_id -> version lue
     parametres: Mapping[int, ParametresConsultant],
     maintenant: datetime,
 ) -> list[int]:
@@ -43,7 +43,7 @@ def alertes_a_relancer(
     return a_relancer
 
 
-def part_alertes_utiles(avis_utile: Iterable[bool]) -> Optional[float]:
+def part_alertes_utiles(avis_utile: Iterable[bool]) -> float | None:
     """Part d'alertes jugées utiles parmi celles qui ont reçu un avis (None si aucun avis)."""
     avis = list(avis_utile)
     if not avis:

@@ -29,7 +29,7 @@ router = APIRouter(prefix="/api/alertes", tags=["alertes (lot 4)"])
 
 
 def _contexte(session: SessionDep, consultant: ConsultantDep):
-    cid = int(getattr(consultant, "id", consultant))
+    cid = consultant.id
     depot.ouvrir_contexte_consultant(session, cid)
     return session, cid
 
@@ -71,7 +71,9 @@ def mes_actions(ctx: Ctx):
 @router.get("")
 def lister_mes_alertes(
     ctx: Ctx,
-    non_lues: bool = Query(False, description="seulement les alertes dont la version courante n'est pas lue"),
+    non_lues: bool = Query(
+        False, description="seulement les alertes dont la version courante n'est pas lue"
+    ),
     limite: int = Query(50, ge=1, le=200),
 ):
     session, cid = ctx
@@ -81,7 +83,7 @@ def lister_mes_alertes(
 @router.get("/{alerte_id}")
 def detail(alerte_id: int, ctx: Ctx):
     session, cid = ctx
-    a = depot.detail_alerte(session, alerte_id)   # la RLS renvoie None si l'alerte n'est pas à lui
+    a = depot.detail_alerte(session, alerte_id)  # la RLS renvoie None si l'alerte n'est pas à lui
     if a is None or a["consultant_id"] != cid:
         raise HTTPException(404, "alerte introuvable")
     return a

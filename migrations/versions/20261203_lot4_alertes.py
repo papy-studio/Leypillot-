@@ -5,10 +5,11 @@ mesure (lot 2, id entier) et impact (lot 3) existent déjà : elles ne sont ni c
 ni modifiées, hormis l'activation de la RLS sur client et impact (politiques par
 consultant, confiées au lot 4 dans la répartition).
 
-A REMPLIR AVANT DE LANCER (voir ``alembic heads``) :
-  * ``down_revision`` : la révision la plus récente de la branche principale ;
-  * ``depends_on``    : les révisions qui créent utilisateur, mesure, client et impact
-                        (lots 2, 3 et 5), pour que cette migration passe après elles.
+Elle passe après c4f7d2e9a1b3, qui réunit les lots 2, 3 et 5 : utilisateur, mesure,
+client et impact existent déjà.
+
+Sous SQLite (tests seulement), les tables sont créées depuis les modèles, sans rôles,
+triggers ni RLS, qui sont propres à PostgreSQL.
 
 Hypothèses sur les autres lots, à vérifier :
   * utilisateur.id, client.id et mesure.id sont des entiers ;
@@ -20,19 +21,42 @@ triggers et la RLS vivent au même endroit. Les colonnes doivent rester identiqu
 ``leypilot/commun/modeles/alertes.py``.
 """
 
+import sqlalchemy as sa
 from alembic import op
 
-revision = "20261203_lot4_alertes"
-down_revision = None            # A REMPLACER (tête actuelle de l'historique)
-branch_labels = None
-depends_on = None               # A REMPLACER, ex. ("<rev_lot2>", "<rev_lot3>", "<rev_lot5>")
+from leypilot.commun.base import Base
 
-# Statuts de mesure pour lesquels une action est autorisée (contrainte A5).
-# A aligner sur la machine à états définitive de P2.
-STATUTS_VOTES = ("votee_definitivement", "promulguee", "publiee_jo", "en_vigueur")
+revision = "20261203_lot4_alertes"
+down_revision = "c4f7d2e9a1b3"
+branch_labels = None
+depends_on = None
+
+# Statuts de mesure pour lesquels une action est autorisée (contrainte A5) :
+# ceux de ``leypilot.mesure.schemas.StatutMesure`` à partir du vote.
+STATUTS_VOTES = ("votee", "publiee", "appliquee")
+
+TABLES_LOT4 = (
+    "parametres_consultant",
+    "alerte",
+    "lecture_alerte",
+    "avis_alerte",
+    "action_type",
+    "action",
+)
+
+
+def _sqlite() -> bool:
+    return op.get_bind().dialect.name == "sqlite"
 
 
 def upgrade() -> None:
+    if _sqlite():
+        import leypilot.commun.modeles  # noqa: F401  (enregistre les tables)
+
+        tables = [Base.metadata.tables[nom] for nom in TABLES_LOT4]
+        Base.metadata.create_all(op.get_bind(), tables=tables)
+        _catalogue_actions()
+        return
     _roles()
     _tables()
     _triggers()
@@ -41,6 +65,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    if _sqlite():
+        for nom in reversed(TABLES_LOT4):
+            op.drop_table(nom)
+        return
     for sql in (
         # RLS : politiques du lot 4, puis retrait de la RLS posée sur client et impact
         "DROP POLICY IF EXISTS p_client_portefeuille ON client",
@@ -98,8 +126,10 @@ def _tables() -> None:
             CONSTRAINT ck_param_seuil_urgence  CHECK (seuil_urgence_eur >= 0),
             CONSTRAINT ck_param_delai_urgence  CHECK (delai_urgence_jours BETWEEN 1 AND 365),
             CONSTRAINT ck_param_montant_ref    CHECK (montant_reference_eur > 0),
-            CONSTRAINT ck_param_max_jour       CHECK (max_alertes_par_jour IS NULL OR max_alertes_par_jour >= 1),
-            CONSTRAINT ck_param_dispositifs    CHECK (dispositifs_suivis <@ ARRAY['CIR', 'CII', 'JEI']),
+            CONSTRAINT ck_param_max_jour       CHECK (max_alertes_par_jour IS NULL
+                                                      OR max_alertes_par_jour >= 1),
+            CONSTRAINT ck_param_dispositifs    CHECK (dispositifs_suivis
+                                                      <@ ARRAY['CIR', 'CII', 'JEI']),
             CONSTRAINT ck_param_relance_h      CHECK (relance_heures BETWEEN 1 AND 168),
             CONSTRAINT ck_param_nb_relances    CHECK (nb_relances_max BETWEEN 0 AND 10)
         )
@@ -172,7 +202,8 @@ def _tables() -> None:
         )
     """)
 
-    # Pas de colonne « statut » : l'état d'une action = sa dernière ligne de journal_decision (lot 5).
+    # Pas de colonne « statut » : l'état d'une action est sa dernière ligne de
+    # journal_decision (lot 5).
     op.execute("""
         CREATE TABLE action (
             id              BIGSERIAL PRIMARY KEY,
@@ -204,7 +235,8 @@ def _triggers() -> None:
             WHERE a.id = NEW.alerte_id;
 
             IF v_statut IS NULL OR v_statut NOT IN ({statuts}) THEN
-                RAISE EXCEPTION 'A5 : action interdite sur une mesure non votée (statut = %)', v_statut
+                RAISE EXCEPTION
+                    'A5 : action interdite sur une mesure non votée (statut = %)', v_statut
                     USING ERRCODE = 'check_violation';
             END IF;
             RETURN NEW;
@@ -248,10 +280,17 @@ def _rls() -> None:
 
     # --- droits ---------------------------------------------------------
     op.execute("GRANT USAGE ON SCHEMA public TO leypilot_app, leypilot_batch")
-    op.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO leypilot_batch")
-    op.execute("GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO leypilot_app, leypilot_batch")
+    op.execute(
+        "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO leypilot_batch"
+    )
+    op.execute(
+        "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO leypilot_app, leypilot_batch"
+    )
     op.execute("GRANT SELECT ON client, mesure, utilisateur, action_type, action TO leypilot_app")
-    op.execute("GRANT SELECT, INSERT, UPDATE ON parametres_consultant, lecture_alerte, avis_alerte TO leypilot_app")
+    op.execute(
+        "GRANT SELECT, INSERT, UPDATE ON parametres_consultant, lecture_alerte, avis_alerte "
+        "TO leypilot_app"
+    )
     op.execute("GRANT SELECT, UPDATE ON alerte TO leypilot_app")
     op.execute("""
         DO $$ BEGIN
@@ -298,16 +337,56 @@ def _rls() -> None:
 def _catalogue_actions() -> None:
     """Catalogue initial. Emplacements {montant}, {delai}, {client}, {dispositif} remplis par
     gabarit : le LLM ne produit jamais le montant."""
-    op.execute("""
-        INSERT INTO action_type (code, libelle, declencheur, gabarit, priorite_defaut) VALUES
-         ('prevenir_client', 'Prévenir le client', 'toute mesure votée touchant le client',
-          'Informer {client} de la modification du {dispositif} : {montant} € en jeu, entrée en vigueur dans {delai} jours.', 60),
-         ('anticiper_depenses', 'Avancer les dépenses éligibles', 'baisse de taux ou de plafond avec date d''effet future',
-          'Étudier avec {client} l''engagement de dépenses {dispositif} avant l''entrée en vigueur ({delai} jours) : {montant} € en jeu.', 80),
-         ('etudier_reroutage', 'Étudier un autre dispositif', 'piste G3 fournie par P3',
-          'Piste à étudier pour {client} : basculer une partie des dépenses du {dispositif} vers un autre dispositif ({montant} € en jeu).', 50),
-         ('mettre_a_jour_profil', 'Compléter le profil client', 'profil incomplet',
-          'Le profil de {client} est incomplet : impossible de chiffrer l''effet de la mesure {dispositif}. Compléter avant {delai} jours.', 40),
-         ('verifier_eligibilite', 'Revérifier l''éligibilité', 'modification des conditions (âge JEI, taille, seuil)',
-          'Revérifier l''éligibilité de {client} au {dispositif} suite au changement des conditions (entrée en vigueur dans {delai} jours).', 70)
-    """)
+    action_type = sa.table(
+        "action_type",
+        sa.column("code", sa.Text),
+        sa.column("libelle", sa.Text),
+        sa.column("declencheur", sa.Text),
+        sa.column("gabarit", sa.Text),
+        sa.column("priorite_defaut", sa.SmallInteger),
+    )
+    op.bulk_insert(
+        action_type,
+        [
+            {
+                "code": "prevenir_client",
+                "libelle": "Prévenir le client",
+                "declencheur": "toute mesure votée touchant le client",
+                "gabarit": "Informer {client} de la modification du {dispositif} : "
+                "{montant} € en jeu, entrée en vigueur dans {delai} jours.",
+                "priorite_defaut": 60,
+            },
+            {
+                "code": "anticiper_depenses",
+                "libelle": "Avancer les dépenses éligibles",
+                "declencheur": "baisse de taux ou de plafond avec date d'effet future",
+                "gabarit": "Étudier avec {client} l'engagement de dépenses {dispositif} avant "
+                "l'entrée en vigueur ({delai} jours) : {montant} € en jeu.",
+                "priorite_defaut": 80,
+            },
+            {
+                "code": "etudier_reroutage",
+                "libelle": "Étudier un autre dispositif",
+                "declencheur": "piste G3 fournie par P3",
+                "gabarit": "Piste à étudier pour {client} : basculer une partie des dépenses "
+                "du {dispositif} vers un autre dispositif ({montant} € en jeu).",
+                "priorite_defaut": 50,
+            },
+            {
+                "code": "mettre_a_jour_profil",
+                "libelle": "Compléter le profil client",
+                "declencheur": "profil incomplet",
+                "gabarit": "Le profil de {client} est incomplet : impossible de chiffrer "
+                "l'effet de la mesure {dispositif}. Compléter avant {delai} jours.",
+                "priorite_defaut": 40,
+            },
+            {
+                "code": "verifier_eligibilite",
+                "libelle": "Revérifier l'éligibilité",
+                "declencheur": "modification des conditions (âge JEI, taille, seuil)",
+                "gabarit": "Revérifier l'éligibilité de {client} au {dispositif} suite au "
+                "changement des conditions (entrée en vigueur dans {delai} jours).",
+                "priorite_defaut": 70,
+            },
+        ],
+    )

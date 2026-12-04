@@ -67,7 +67,8 @@ Si un nom diffère : changer la valeur dans `leypilot/alertes/sources.py` (colon
 ```python
 # leypilot/api/main.py
 from leypilot.api.routes_alertes import router as router_alertes
-app.include_router(router_alertes)        # le préfixe /api/alertes est dans le routeur
+
+app.include_router(router_alertes)  # le préfixe /api/alertes est dans le routeur
 ```
 
 ```bash
