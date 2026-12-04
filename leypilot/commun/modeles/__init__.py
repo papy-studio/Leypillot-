@@ -3,6 +3,8 @@
 Importer ce paquet enregistre toutes les tables dans ``Base.metadata``.
 """
 
+from leypilot.commun.modeles.calcul import Calcul, Impact, RegleProposee
+from leypilot.commun.modeles.client import Client, ClientDispositif
 from leypilot.commun.modeles.collecte import (
     ChangementExtrait,
     Cible,
@@ -22,13 +24,18 @@ from leypilot.commun.modeles.plateforme import AbonnementPush, JournalDecision, 
 __all__ = [
     "AbonnementPush",
     "AppelLLM",
+    "Calcul",
     "ChangementExtrait",
     "Cible",
+    "Client",
+    "ClientDispositif",
     "Document",
     "ExecutionCollecte",
+    "Impact",
     "JournalDecision",
     "Mesure",
     "RattachementAValider",
+    "RegleProposee",
     "ResumeMesure",
     "TransitionMesure",
     "Utilisateur",

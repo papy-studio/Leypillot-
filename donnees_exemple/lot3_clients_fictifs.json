@@ -1,0 +1,585 @@
+{
+  "description": "Clients FICTIFS du lot 3 (table client, P3). Repris des clients fictifs de la personne 4 pour qu'on lise les mêmes données. Le client B (CLI-B) est le fil rouge : CII, 400 000 € de dépenses.",
+  "clients": [
+    {
+      "id": 1,
+      "code": "CLI-B",
+      "consultant_id": 1,
+      "raison_sociale": "Client B — Atelier Boréal SAS",
+      "siren": "900000016",
+      "taille": "PME",
+      "effectif": 48,
+      "chiffre_affaires_eur": 7800000,
+      "total_bilan_eur": 5200000,
+      "date_creation": "2016-03-14",
+      "secteur_naf": "28.99B",
+      "cloture_exercice": "12-31",
+      "dispositifs": [
+        {
+          "dispositif": "CII",
+          "annee": 2025,
+          "depenses_eligibles_eur": 400000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 120000
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "code": "CLI-002",
+      "consultant_id": 2,
+      "raison_sociale": "Jade Tech SAS",
+      "siren": "961849593",
+      "taille": "ETI",
+      "effectif": 301,
+      "chiffre_affaires_eur": 35670000,
+      "total_bilan_eur": 19841000,
+      "date_creation": "2001-02-22",
+      "secteur_naf": "72.19Z",
+      "cloture_exercice": "06-30",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 104000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 31200
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "code": "CLI-003",
+      "consultant_id": 3,
+      "raison_sociale": "Jade Systèmes SARL",
+      "siren": "967736026",
+      "taille": "PME",
+      "effectif": 126,
+      "chiffre_affaires_eur": 12949000,
+      "total_bilan_eur": 8400000,
+      "date_creation": "2003-05-23",
+      "secteur_naf": "27.90Z",
+      "cloture_exercice": "12-31",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 1220000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 366000
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "code": "CLI-004",
+      "consultant_id": 1,
+      "raison_sociale": "Quartz Systèmes SA",
+      "siren": "912411824",
+      "taille": "TPE",
+      "effectif": 4,
+      "chiffre_affaires_eur": 644000,
+      "total_bilan_eur": 502000,
+      "date_creation": "2001-06-02",
+      "secteur_naf": "62.01Z",
+      "cloture_exercice": "12-31",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 695000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 208500
+        },
+        {
+          "dispositif": "CII",
+          "annee": 2025,
+          "depenses_eligibles_eur": 284000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 85200
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "code": "CLI-005",
+      "consultant_id": 2,
+      "raison_sociale": "Xénon Industrie SAS",
+      "siren": "920450533",
+      "taille": "PME",
+      "effectif": 118,
+      "chiffre_affaires_eur": 10168000,
+      "total_bilan_eur": 6441000,
+      "date_creation": "2020-11-09",
+      "secteur_naf": "28.99B",
+      "cloture_exercice": "12-31",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 1113000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 333900
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "code": "CLI-006",
+      "consultant_id": 3,
+      "raison_sociale": "Krypton Systèmes SA",
+      "siren": "999468044",
+      "taille": "ETI",
+      "effectif": 617,
+      "chiffre_affaires_eur": 129217000,
+      "total_bilan_eur": 122455000,
+      "date_creation": "2011-11-28",
+      "secteur_naf": "27.90Z",
+      "cloture_exercice": "12-31",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 2374000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 712200
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "code": "CLI-007",
+      "consultant_id": 1,
+      "raison_sociale": "Yole Labs SAS",
+      "siren": "930923271",
+      "taille": "ETI",
+      "effectif": 1875,
+      "chiffre_affaires_eur": 194544000,
+      "total_bilan_eur": 89365000,
+      "date_creation": "2008-11-21",
+      "secteur_naf": "72.19Z",
+      "cloture_exercice": "12-31",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 716000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 214800
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "code": "CLI-008",
+      "consultant_id": 2,
+      "raison_sociale": "Bastide Industrie SA",
+      "siren": "959401399",
+      "taille": "TPE",
+      "effectif": 5,
+      "chiffre_affaires_eur": 1050000,
+      "total_bilan_eur": 843000,
+      "date_creation": "2012-07-23",
+      "secteur_naf": "27.90Z",
+      "cloture_exercice": "12-31",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 430000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 129000
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "code": "CLI-009",
+      "consultant_id": 3,
+      "raison_sociale": "Opale Tech SARL",
+      "siren": "927028951",
+      "taille": "ETI",
+      "effectif": 1142,
+      "chiffre_affaires_eur": 221541000,
+      "total_bilan_eur": 238896000,
+      "date_creation": "2009-06-14",
+      "secteur_naf": "28.99B",
+      "cloture_exercice": "06-30",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 309000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 92700
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "code": "CLI-010",
+      "consultant_id": 1,
+      "raison_sociale": "Zénith Labs SAS",
+      "siren": "950643171",
+      "taille": null,
+      "effectif": 9,
+      "chiffre_affaires_eur": 1312000,
+      "total_bilan_eur": 1415000,
+      "date_creation": null,
+      "secteur_naf": "28.99B",
+      "cloture_exercice": "03-31",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 1954000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 586200
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "code": "CLI-011",
+      "consultant_id": 2,
+      "raison_sociale": "Mistral Systèmes SARL",
+      "siren": "978390847",
+      "taille": "ETI",
+      "effectif": 1949,
+      "chiffre_affaires_eur": 212445000,
+      "total_bilan_eur": 117092000,
+      "date_creation": "2017-06-25",
+      "secteur_naf": "72.19Z",
+      "cloture_exercice": "06-30",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 171000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 51300
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "code": "CLI-012",
+      "consultant_id": 3,
+      "raison_sociale": "Rivage Labs SAS",
+      "siren": "965604945",
+      "taille": "TPE",
+      "effectif": 8,
+      "chiffre_affaires_eur": 1647000,
+      "total_bilan_eur": 1030000,
+      "date_creation": "2020-02-05",
+      "secteur_naf": "21.20Z",
+      "cloture_exercice": "03-31",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 1562000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 468600
+        },
+        {
+          "dispositif": "CII",
+          "annee": 2025,
+          "depenses_eligibles_eur": 208000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 62400
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "code": "CLI-013",
+      "consultant_id": 1,
+      "raison_sociale": "Iris Industrie SARL",
+      "siren": "902290147",
+      "taille": "ETI",
+      "effectif": 1128,
+      "chiffre_affaires_eur": 244140000,
+      "total_bilan_eur": 237524000,
+      "date_creation": "2005-11-21",
+      "secteur_naf": "72.19Z",
+      "cloture_exercice": "12-31",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 1498000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 449400
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "code": "CLI-014",
+      "consultant_id": 2,
+      "raison_sociale": "Sirocco Bio SA",
+      "siren": "924329212",
+      "taille": "ETI",
+      "effectif": 830,
+      "chiffre_affaires_eur": 145240000,
+      "total_bilan_eur": 107571000,
+      "date_creation": "2003-05-02",
+      "secteur_naf": "71.12B",
+      "cloture_exercice": "12-31",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 407000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 122100
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "code": "CLI-015",
+      "consultant_id": 3,
+      "raison_sociale": "Quartz Bio SARL",
+      "siren": "950542357",
+      "taille": "PME",
+      "effectif": 122,
+      "chiffre_affaires_eur": 17313000,
+      "total_bilan_eur": 10595000,
+      "date_creation": "2016-10-02",
+      "secteur_naf": "62.01Z",
+      "cloture_exercice": "12-31",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 3000000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 900000
+        },
+        {
+          "dispositif": "CII",
+          "annee": 2025,
+          "depenses_eligibles_eur": 139000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 41700
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "code": "CLI-016",
+      "consultant_id": 1,
+      "raison_sociale": "Toundra Industrie SA",
+      "siren": "959774688",
+      "taille": "ETI",
+      "effectif": 518,
+      "chiffre_affaires_eur": 68760000,
+      "total_bilan_eur": 35313000,
+      "date_creation": "2002-10-26",
+      "secteur_naf": "62.01Z",
+      "cloture_exercice": "06-30",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 553000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 165900
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "code": "CLI-017",
+      "consultant_id": 2,
+      "raison_sociale": "Bastide Labs SAS",
+      "siren": "952058527",
+      "taille": "TPE",
+      "effectif": 9,
+      "chiffre_affaires_eur": 1616000,
+      "total_bilan_eur": 1230000,
+      "date_creation": "2021-05-03",
+      "secteur_naf": "62.01Z",
+      "cloture_exercice": "12-31",
+      "dispositifs": [
+        {
+          "dispositif": "CII",
+          "annee": 2025,
+          "depenses_eligibles_eur": 97000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 29100
+        },
+        {
+          "dispositif": "JEI",
+          "annee": 2025,
+          "depenses_eligibles_eur": null,
+          "taux_applique": null,
+          "aide_declaree_eur": 133147.43
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "code": "CLI-018",
+      "consultant_id": 3,
+      "raison_sociale": "Lagune Systèmes SARL",
+      "siren": "958202970",
+      "taille": "ETI",
+      "effectif": 885,
+      "chiffre_affaires_eur": 120140000,
+      "total_bilan_eur": 116630000,
+      "date_creation": "2009-05-02",
+      "secteur_naf": "62.01Z",
+      "cloture_exercice": "03-31",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 769000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 230700
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "code": "CLI-019",
+      "consultant_id": 1,
+      "raison_sociale": "Iris Systèmes SAS",
+      "siren": "956543102",
+      "taille": "PME",
+      "effectif": 183,
+      "chiffre_affaires_eur": 24171000,
+      "total_bilan_eur": 22580000,
+      "date_creation": "2006-03-17",
+      "secteur_naf": "21.20Z",
+      "cloture_exercice": "06-30",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 1210000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 363000
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "code": "CLI-020",
+      "consultant_id": 2,
+      "raison_sociale": "Zénith Bio SAS",
+      "siren": "925831323",
+      "taille": "TPE",
+      "effectif": 4,
+      "chiffre_affaires_eur": 573000,
+      "total_bilan_eur": 590000,
+      "date_creation": "2010-02-26",
+      "secteur_naf": "72.19Z",
+      "cloture_exercice": "12-31",
+      "dispositifs": [
+        {
+          "dispositif": "CII",
+          "annee": 2025,
+          "depenses_eligibles_eur": 235000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 70500
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "code": "CLI-021",
+      "consultant_id": 3,
+      "raison_sociale": "Ubac Industrie SARL",
+      "siren": "984143842",
+      "taille": null,
+      "effectif": 1718,
+      "chiffre_affaires_eur": 252569000,
+      "total_bilan_eur": 173655000,
+      "date_creation": null,
+      "secteur_naf": "28.99B",
+      "cloture_exercice": "12-31",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 1874000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 562200
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "code": "CLI-022",
+      "consultant_id": 1,
+      "raison_sociale": "Wapiti Labs SARL",
+      "siren": "971027677",
+      "taille": "ETI",
+      "effectif": 1725,
+      "chiffre_affaires_eur": 219535000,
+      "total_bilan_eur": 229798000,
+      "date_creation": "2023-01-03",
+      "secteur_naf": "71.12B",
+      "cloture_exercice": "06-30",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 1851000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 555300
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "code": "CLI-023",
+      "consultant_id": 2,
+      "raison_sociale": "Granit Bio SA",
+      "siren": "978774701",
+      "taille": "ETI",
+      "effectif": 1008,
+      "chiffre_affaires_eur": 159900000,
+      "total_bilan_eur": 99679000,
+      "date_creation": "2010-02-09",
+      "secteur_naf": "62.01Z",
+      "cloture_exercice": "12-31",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 343000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 102900
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "code": "CLI-024",
+      "consultant_id": 3,
+      "raison_sociale": "Toundra Systèmes SARL",
+      "siren": "991307562",
+      "taille": "ETI",
+      "effectif": 1473,
+      "chiffre_affaires_eur": 256527000,
+      "total_bilan_eur": 153922000,
+      "date_creation": "2024-02-14",
+      "secteur_naf": "62.01Z",
+      "cloture_exercice": "12-31",
+      "dispositifs": [
+        {
+          "dispositif": "CIR",
+          "annee": 2025,
+          "depenses_eligibles_eur": 675000,
+          "taux_applique": 0.3,
+          "aide_declaree_eur": 202500
+        }
+      ]
+    }
+  ]
+}
