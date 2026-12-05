@@ -4,4 +4,8 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  server: {
+    // En développement, l'API FastAPI tourne à part (uvicorn, port 8000).
+    proxy: { '/api': 'http://localhost:8000' },
+  },
 })

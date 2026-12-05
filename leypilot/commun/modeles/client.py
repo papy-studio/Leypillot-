@@ -30,7 +30,7 @@ class Client(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(20), unique=True)  # ex. « CLI-B »
-    consultant_id: Mapped[int] = mapped_column(index=True)  # clé vers utilisateur.id (P5)
+    consultant_id: Mapped[int] = mapped_column(ForeignKey("utilisateur.id"), index=True)
     raison_sociale: Mapped[str] = mapped_column(String(200))
     siren: Mapped[str | None] = mapped_column(String(9), unique=True)
     taille: Mapped[str | None] = mapped_column(String(3))  # TPE | PME | ETI | GE

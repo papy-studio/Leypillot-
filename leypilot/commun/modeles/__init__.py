@@ -19,8 +19,10 @@ from leypilot.commun.modeles.mesure import (
     TransitionMesure,
     VersionMesure,
 )
+from leypilot.commun.modeles.plateforme import AbonnementPush, JournalDecision, Utilisateur
 
 __all__ = [
+    "AbonnementPush",
     "AppelLLM",
     "Calcul",
     "ChangementExtrait",
@@ -30,10 +32,12 @@ __all__ = [
     "Document",
     "ExecutionCollecte",
     "Impact",
+    "JournalDecision",
     "Mesure",
     "RattachementAValider",
     "RegleProposee",
     "ResumeMesure",
     "TransitionMesure",
+    "Utilisateur",
     "VersionMesure",
 ]

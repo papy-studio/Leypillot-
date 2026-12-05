@@ -33,9 +33,7 @@ class RegleProposee(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     mesure_id: Mapped[int] = mapped_column(ForeignKey("mesure.id"), index=True)
-    consultant_id: Mapped[
-        int | None
-    ]  # qui a validé ; clé vers utilisateur.id quand P5 aura la table
+    consultant_id: Mapped[int | None] = mapped_column(ForeignKey("utilisateur.id"))  # qui a validé
     dispositif: Mapped[str] = mapped_column(String(10))
     parametre_openfisca: Mapped[str] = mapped_column(String(100))  # clé du YAML, ex. « taux »
     ancienne_valeur: Mapped[Decimal] = mapped_column(VALEUR)
