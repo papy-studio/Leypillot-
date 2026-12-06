@@ -81,6 +81,15 @@ def entrees_client(session: Session, client: Client, dispositif: str) -> dict:
     }
     if dispositif == "CII":
         entrees["depenses_innovation"] = depenses
+    elif dispositif == "CIR":
+        entrees["depenses_recherche"] = depenses
+    elif dispositif == "JEI":
+        entrees["aide_declaree"] = (
+            declaration.aide_declaree_eur if declaration is not None else None
+        )
+        # Pas encore dans le profil client : nécessaire seulement si une mesure porte sur
+        # la part minimale des dépenses de recherche (le moteur le signale alors).
+        entrees["part_depenses_recherche"] = None
     return entrees
 
 

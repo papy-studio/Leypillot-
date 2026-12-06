@@ -1,9 +1,9 @@
 {
-  "description": "Fil rouge client B, lot 3 : données FICTIVES pour le moteur de calcul.",
+  "description": "Fil rouge client B, lot 3 : client FICTIF. La mesure rejoue la vraie baisse du taux du CII de la loi de finances pour 2025 (30 % → 20 %, dépenses exposées à compter du 1er janvier 2025), que le YAML contient déjà : c'est le cas « règle déjà validée ».",
   "client": {
     "client_id": 2,
     "nom": "Client B (fictif)",
-    "exercice": 2026,
+    "exercice": 2025,
     "entrees": {
       "effectif": 40,
       "chiffre_affaires": 8000000,
@@ -16,7 +16,7 @@
     "parametre": "taux",
     "ancienne_valeur": "0.30",
     "nouvelle_valeur": "0.20",
-    "date_effet": "2026-01-01",
+    "date_effet": "2025-01-01",
     "date_certaine": true,
     "citation": "le taux : « 30 % » est remplacé par le taux : « 20 % »"
   },

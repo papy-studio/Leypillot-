@@ -15,7 +15,10 @@ COPY leypilot ./leypilot
 COPY openfisca_leypilot ./openfisca_leypilot
 COPY alembic.ini ./alembic.ini
 COPY migrations ./migrations
-RUN pip install --no-cache-dir .
+# Clients fictifs et documents du fil rouge, lus par « python -m leypilot.taches.demo ».
+COPY donnees_exemple ./donnees_exemple
+# Installation en mode éditable : le code lit donnees_exemple/ à côté de leypilot/.
+RUN pip install --no-cache-dir -e .
 COPY --from=web /web/dist ./web/dist
 
 EXPOSE 8000

@@ -45,6 +45,8 @@ from leypilot.commun.base import Base
 # JSON sous SQLite (tests), JSONB / text[] sous PostgreSQL, comme dans la migration.
 JSON_PG = JSON().with_variant(JSONB(), "postgresql")
 LISTE_TEXTE = JSON().with_variant(ARRAY(Text), "postgresql")
+# BIGINT en PostgreSQL ; INTEGER en SQLite, seul type auto-incrémenté par SQLite (tests).
+IDENTIFIANT = BigInteger().with_variant(Integer(), "sqlite")
 DISPOSITIFS = ("CIR", "CII", "JEI")
 
 
@@ -105,7 +107,7 @@ class AlerteOrm(Base):
         Index("idx_alerte_consultant", "consultant_id", "mis_a_jour_le"),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(IDENTIFIANT, primary_key=True, autoincrement=True)
     consultant_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("utilisateur.id"), nullable=False
     )
@@ -214,7 +216,7 @@ class ActionOrm(Base):
         Index("idx_action_consultant", "consultant_id"),
     )
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(IDENTIFIANT, primary_key=True, autoincrement=True)
     alerte_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("alerte.id", ondelete="CASCADE"), nullable=False
     )

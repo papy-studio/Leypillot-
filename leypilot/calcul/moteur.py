@@ -16,9 +16,13 @@ from leypilot.calcul.parametres import (
     valeurs_sans_mesure,
 )
 
-VERSION_MOTEUR = "0.3.0"
-DISPOSITIFS_GERES = ["CII"]  # CIR et JEI : sprint 2
-CHAMPS_OBLIGATOIRES = {"CII": ["depenses_innovation", "effectif", "chiffre_affaires"]}
+VERSION_MOTEUR = "0.4.0"
+DISPOSITIFS_GERES = ["CII", "CIR", "JEI"]
+CHAMPS_OBLIGATOIRES = {
+    "CII": ["depenses_innovation", "effectif", "chiffre_affaires"],
+    "CIR": ["depenses_recherche"],
+    "JEI": ["aide_declaree", "date_creation", "effectif", "chiffre_affaires"],
+}
 SOURCE_PROFIL = "profil client"
 CENTIME = Decimal("0.01")
 
@@ -61,7 +65,105 @@ def calculer_cii(entrees: dict, p: dict, sources: dict) -> tuple[Decimal, list[E
     return montant, trace
 
 
-FORMULES = {"CII": calculer_cii}
+def calculer_cir(entrees: dict, p: dict, sources: dict) -> tuple[Decimal, list[EtapeTrace]]:
+    """CIR = taux x min(dépenses, seuil) + taux au-delà du seuil x le reste
+    (CGI, art. 244 quater B, I, premier alinéa). Hypothèse à faire confirmer par Leyton :
+    les taux majorés des départements d'outre-mer ne sont pas appliqués."""
+    depenses = euros(entrees["depenses_recherche"])
+    seuil = euros(p["seuil_depenses"])
+    sous_le_seuil = min(depenses, seuil)
+    au_dela = max(depenses - seuil, Decimal(0))
+    montant = euros(sous_le_seuil * p["taux"] + au_dela * p["taux_au_dela_seuil"])
+    trace = [
+        EtapeTrace(
+            libelle="Dépenses de recherche déclarées", valeur=depenses, source=SOURCE_PROFIL
+        ),
+        EtapeTrace(libelle="Seuil du taux réduit", valeur=seuil, source=sources["seuil_depenses"]),
+        EtapeTrace(libelle="Taux jusqu'au seuil", valeur=p["taux"], source=sources["taux"]),
+    ]
+    if au_dela:
+        trace.append(
+            EtapeTrace(
+                libelle="Taux au-delà du seuil",
+                valeur=p["taux_au_dela_seuil"],
+                source=sources["taux_au_dela_seuil"],
+            )
+        )
+    trace.append(
+        EtapeTrace(libelle="Crédit d'impôt recherche", valeur=montant, source=sources["taux"])
+    )
+    return montant, trace
+
+
+def age_en_annees(creation: date, jour: date) -> int:
+    """Années révolues entre la création et le jour donné."""
+    return jour.year - creation.year - ((jour.month, jour.day) < (creation.month, creation.day))
+
+
+def calculer_jei(entrees: dict, p: dict, sources: dict) -> tuple[Decimal, list[EtapeTrace]]:
+    """JEI : le client garde l'aide qu'il déclare tant qu'il remplit les conditions de
+    l'article 44 sexies-0 A du CGI, il la perd sinon.
+
+    Le moteur ne recalcule pas les exonérations (il faudrait la paie détaillée) : il
+    vérifie les conditions qu'une mesure peut changer (âge, taille, part des dépenses de
+    recherche) avec les données du profil. Hypothèse à faire confirmer par Leyton : une
+    condition sans donnée dans le profil (part des dépenses de recherche) est supposée
+    remplie, puisque le client bénéficie aujourd'hui du statut ; si la mesure porte sur
+    cette condition, la donnée devient obligatoire (voir ``champs_obligatoires``)."""
+    aide = euros(entrees["aide_declaree"])
+    fin = entrees["fin_exercice"]
+    creation = entrees["date_creation"]
+    if isinstance(creation, str):
+        creation = date.fromisoformat(creation)
+    age = Decimal(age_en_annees(creation, fin))
+    trace = [
+        EtapeTrace(libelle="Aide JEI déclarée", valeur=aide, source=SOURCE_PROFIL),
+        EtapeTrace(libelle="Âge à la clôture (années)", valeur=age, source=SOURCE_PROFIL),
+        EtapeTrace(
+            libelle="Âge maximum (années)", valeur=p["age_maximum"], source=sources["age_maximum"]
+        ),
+    ]
+    conditions = [age < p["age_maximum"], est_pme(entrees, p)]
+    trace.append(
+        EtapeTrace(
+            libelle="PME (1 si oui)",
+            valeur=Decimal(int(conditions[-1])),
+            source=sources["seuil_effectif_pme"],
+        )
+    )
+    part = entrees.get("part_depenses_recherche")
+    if part is not None:
+        conditions.append(Decimal(str(part)) >= p["part_depenses_recherche"])
+        trace += [
+            EtapeTrace(
+                libelle="Part des dépenses de recherche",
+                valeur=Decimal(str(part)),
+                source=SOURCE_PROFIL,
+            ),
+            EtapeTrace(
+                libelle="Part minimale exigée",
+                valeur=p["part_depenses_recherche"],
+                source=sources["part_depenses_recherche"],
+            ),
+        ]
+    montant = aide if all(conditions) else euros(0)
+    trace.append(
+        EtapeTrace(libelle="Aide JEI conservée", valeur=montant, source=sources["age_maximum"])
+    )
+    return montant, trace
+
+
+FORMULES = {"CII": calculer_cii, "CIR": calculer_cir, "JEI": calculer_jei}
+ELIGIBILITE = {"CII": est_pme}  # le CIR et la JEI n'exigent pas d'être une PME en amont
+
+
+def champs_obligatoires(dispositif: str, parametre: str) -> list[str]:
+    """Champs du profil sans lesquels on ne chiffre pas ; la part des dépenses de
+    recherche n'est exigée pour la JEI que si la mesure porte sur elle."""
+    champs = list(CHAMPS_OBLIGATOIRES[dispositif])
+    if dispositif == "JEI" and parametre == "part_depenses_recherche":
+        champs.append("part_depenses_recherche")
+    return champs
 
 
 def empreinte(
@@ -75,6 +177,31 @@ def empreinte(
         default=str,
     )
     return hashlib.sha256(contenu.encode("utf-8")).hexdigest()
+
+
+def reconnaitre_parametre(parametres: dict, mesure: MesureChiffrable) -> str | None:
+    """Le paramètre du YAML que vise la mesure.
+
+    Le lot 1 nomme le paramètre d'après le texte (« le taux », « le montant »), pas
+    d'après le YAML. Vu le 6 décembre sur le PLF 2027 : « le montant : 100 millions
+    d'euros → 50 millions d'euros » vise ``seuil_depenses`` du CIR. On garde le nom de la
+    mesure s'il existe et que son ancienne valeur est celle de la loi ; sinon on cherche
+    le seul paramètre dont la valeur, la veille de la date d'effet, est l'ancienne valeur.
+    Plusieurs candidats, ou aucun : on ne devine pas (``None``, ou le nom d'origine, qui
+    donnera « à vérifier »)."""
+
+    def avant(nom: str) -> Decimal | None:
+        try:
+            return valeur_avant_mesure(parametres, mesure.model_copy(update={"parametre": nom}))
+        except (KeyError, ValueError):
+            return None
+
+    if mesure.parametre in parametres and avant(mesure.parametre) == mesure.ancienne_valeur:
+        return mesure.parametre
+    candidats = [nom for nom in parametres if avant(nom) == mesure.ancienne_valeur]
+    if len(candidats) == 1:
+        return candidats[0]
+    return mesure.parametre if mesure.parametre in parametres else None
 
 
 def parametres_scenario(parametres: dict, mesure: MesureChiffrable, jour: date, avec_mesure: bool):
@@ -136,6 +263,10 @@ def simuler_mesure(
         ).hexdigest()
     signature = empreinte(client_id, entrees, mesure, exercice, regles)
 
+    reconnu = reconnaitre_parametre(parametres, mesure)
+    if reconnu is not None and reconnu != mesure.parametre:
+        mesure = mesure.model_copy(update={"parametre": reconnu})
+
     if mesure.parametre not in parametres:
         return ResultatSimulation(
             **vide,
@@ -144,7 +275,11 @@ def simuler_mesure(
             empreinte=signature,
         )
 
-    manquants = [c for c in CHAMPS_OBLIGATOIRES[mesure.dispositif] if entrees.get(c) is None]
+    manquants = [
+        c
+        for c in champs_obligatoires(mesure.dispositif, mesure.parametre)
+        if entrees.get(c) is None
+    ]
     if manquants:
         return ResultatSimulation(
             **vide,
@@ -164,19 +299,21 @@ def simuler_mesure(
         )
 
     sans = parametres_scenario(parametres, mesure, fin, avec_mesure=False)
-    if not est_pme(entrees, sans):
+    eligible = ELIGIBILITE.get(mesure.dispositif)
+    if eligible is not None and not eligible(entrees, sans):
         return ResultatSimulation(
             **{**vide, "aide_loi_actuelle": euros(0), "aide_reforme": euros(0), "ecart": euros(0)},
             statut="non_concerne",
-            motif="Pas une PME : le CII ne s'applique pas",
+            motif=f"Pas une PME : le {mesure.dispositif} ne s'applique pas",
             empreinte=signature,
         )
 
     sources = {nom: parametre["reference"] for nom, parametre in parametres.items()}
     formule = FORMULES[mesure.dispositif]
     avec = parametres_scenario(parametres, mesure, fin, avec_mesure=True)
-    aide_actuelle, trace_actuelle = formule(entrees, sans, sources)
-    aide_reforme, trace_reforme = formule(entrees, avec, sources)
+    entrees_formule = {**entrees, "fin_exercice": fin}
+    aide_actuelle, trace_actuelle = formule(entrees_formule, sans, sources)
+    aide_reforme, trace_reforme = formule(entrees_formule, avec, sources)
     chiffres = {
         "aide_loi_actuelle": aide_actuelle,
         "aide_reforme": aide_reforme,

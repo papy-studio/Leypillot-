@@ -17,6 +17,7 @@ from leypilot.api import (
     routes_auth,
     routes_decisions,
     routes_mesures,
+    routes_portefeuille,
     routes_push,
     routes_supervision,
 )
@@ -31,23 +32,25 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         if reglages.collecte_active:
             from functools import partial
 
+            from leypilot.taches.chiffrage import executer_chiffrage
             from leypilot.taches.collecte import (
                 construire_connecteurs,
                 creer_planificateur_collecte,
             )
+            from leypilot.taches.generer_alertes import executer_alertes
             from leypilot.taches.suivi_mesures import executer_suivi_mesures
 
+            fuseau = reglages.collecte_fuseau_horaire
+            # Chaîne de nuit, dans l'ordre de la cascade : P1 → P2 → P3 → P4.
             scheduler = creer_planificateur_collecte(
                 SessionLocal,
                 construire_connecteurs(reglages),
-                fuseau_horaire=reglages.collecte_fuseau_horaire,
+                fuseau_horaire=fuseau,
                 budget_examen=reglages.collecte_budget_examen,
                 ensuite=(
-                    partial(
-                        executer_suivi_mesures,
-                        fuseau_horaire=reglages.collecte_fuseau_horaire,
-                        configuration=reglages,
-                    ),
+                    partial(executer_suivi_mesures, fuseau_horaire=fuseau, configuration=reglages),
+                    partial(executer_chiffrage, fuseau_horaire=fuseau),
+                    partial(executer_alertes, fuseau_horaire=fuseau),
                 ),
             )
             scheduler.start()
@@ -60,7 +63,14 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Leypilot", version="0.1.0", lifespan=lifespan)
 
-for module in (routes_auth, routes_mesures, routes_decisions, routes_push, routes_supervision):
+for module in (
+    routes_auth,
+    routes_mesures,
+    routes_decisions,
+    routes_push,
+    routes_supervision,
+    routes_portefeuille,
+):
     app.include_router(module.routeur)
 app.include_router(routes_alertes.router)  # lot 4
 

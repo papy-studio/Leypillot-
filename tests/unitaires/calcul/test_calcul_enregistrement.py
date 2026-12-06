@@ -33,7 +33,7 @@ def mesure(session):
         article_vise="CGI, art. 244 quater B, II, k",
         parametre="taux",
         statut=StatutMesure.PUBLIEE,
-        date_entree_vigueur=date(2026, 1, 1),
+        date_entree_vigueur=date(2025, 1, 1),
     )
     session.add(ligne)
     session.flush()
@@ -120,7 +120,7 @@ def test_rejeu_avec_les_regles_d_origine(session, mesure, monkeypatch):
     impact = chiffrer(session, mesure)
     calcul = calculs_actuels(session, impact)["reforme"]
     regles = enregistrement.charger("CII")
-    regles["plafond_depenses"]["valeurs"]["2026-01-01"] = 100000  # le YAML change ensuite
+    regles["plafond_depenses"]["valeurs"]["2025-01-01"] = 100000  # le YAML change ensuite
     monkeypatch.setattr("leypilot.calcul.moteur.charger", lambda dispositif: regles)
     monkeypatch.setattr(enregistrement, "empreinte_regles", lambda dispositif: "nouvelles")
     assert rejouer(calcul) is True  # on retrouve les 80 000 € d'origine
@@ -145,7 +145,7 @@ def test_brouillon_de_regle(session, mesure):
     regle = proposer_regle(session, mesure)
     assert regle.statut == "en_attente"
     assert regle.nouvelle_valeur == Decimal("0.20")
-    assert regle.date_effet == date(2026, 1, 1)
+    assert regle.date_effet == date(2025, 1, 1)
     assert "montant" not in json.dumps(regle.brouillon_json)
 
 

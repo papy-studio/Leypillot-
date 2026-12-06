@@ -83,9 +83,12 @@ def test_transition_interdite_marque_la_mesure_a_revoir(session, fabrique):
 
 
 def test_rejet_d_une_mesure_inconnue_est_ignore(session, fabrique):
+    """Vu le 6 décembre sur le PLF 2027 au Sénat : 29 amendements arrivés déjà rejetés
+    comptaient comme 29 erreurs. Ce n'en est pas une : il n'y a rien à suivre."""
     resultat = SuiviMesures(session).traiter(fabrique(evenement="rejet"))
     assert resultat.mesure_id is None
-    assert resultat.erreurs
+    assert resultat.erreurs == []
+    assert resultat.ignore is not None and "rejet" in resultat.ignore
     assert session.query(Mesure).count() == 0
 
 
@@ -364,3 +367,32 @@ def test_un_rejet_ne_reprend_pas_les_valeurs_de_l_amendement_rejete(session, fab
     rejet = rejet.model_copy(update={"nouvelle_valeur": "22 %"})
     suivi.traiter(rejet)
     assert session.get(Mesure, projet.mesure_id).nouvelle_valeur == "20 %"
+
+
+def test_amendements_identiques_meme_resume_sans_erreur(session, fabrique):
+    """Vu le 6 décembre sur les amendements réels de l'AN : plusieurs groupes déposent
+    le même amendement. Quand le LLM échoue, le résumé provisoire (gabarit) n'a pas la
+    version du résumeur LLM : le second était inséré en double (contrainte uq_resume),
+    et l'erreur, à la relance, annulait toute la nuit du lot 2."""
+    en_panne = SuiviMesures(session, resumeur=creer_resumeur(ServiceLLM(ClientNonConfigure())))
+    premier = en_panne.traiter(fabrique(identifiant=1))
+    second = en_panne.traiter(fabrique(identifiant=2), forcer_nouvelle=True)
+
+    assert premier.erreurs == second.erreurs == []
+    assert second.mesure_id != premier.mesure_id
+    assert second.resume_id == premier.resume_id
+
+    client = ClientFactice(
+        {
+            "s3_citation": [
+                '{"citation": "le taux : « 30 % » est remplacé par le taux : « 20 % »"}'
+            ]
+            * 2,
+            "s3_resume": ['{"resume": "Le taux du CII baisse de 30 % à 20 %."}'] * 2,
+        }
+    )
+    retabli = SuiviMesures(session, resumeur=creer_resumeur(ServiceLLM(client)))
+    assert retabli.relancer_resumes_en_attente() == [premier.mesure_id]
+    # Ici le LLM oublie la date : son résumé est refusé, on retombe sur le même gabarit,
+    # déjà en base. Il est réutilisé au lieu d'être inséré une seconde fois.
+    assert session.query(ResumeMesure).filter_by(en_attente=True).count() == 0

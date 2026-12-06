@@ -81,7 +81,7 @@ Le backend est dans `leypilot/` ; l'interface React/PWA est dans `web/`. Les dos
 
 ## Fil rouge : le client B
 
-Un même cas traverse les cinq lots et sert de test de bout en bout du MVP : le taux du CII passe de 30 % à 20 %, le client B a 400 000 € de dépenses éligibles, soit **400 000 € × (30 % − 20 %) = 40 000 € en jeu**, à six semaines de l'échéance. Chaque lot décrit ce que ce cas devient chez lui ; le scénario complet se trouve dans `tests/fil_rouge/`.
+Un même cas traverse les cinq lots et sert de test de bout en bout du MVP : le taux du CII passe de 30 % à 20 %, le client B a 400 000 € de dépenses éligibles, soit **400 000 € × (30 % − 20 %) = 40 000 € en jeu**, à six semaines de l'échéance. Chaque lot décrit ce que ce cas devient chez lui ; le scénario complet se trouve dans `tests/fil_rouge/`. C'est la vraie baisse de la loi de finances pour 2025 (dépenses exposées à compter du 1er janvier 2025) ; la démonstration, elle, part du taux en vigueur (20 %) et le ramène à 10 % (fictif), pour le même écart de 40 000 €.
 
 ## Démarrage
 
@@ -149,9 +149,34 @@ LLM_CLE_API=<votre clé Groq>
 
 Sans ces valeurs, l'application fonctionne sans LLM : les résumés sont produits par gabarit. L'usage d'un LLM externe sur des textes publics reste à faire valider par Leyton.
 
-Les migrations Alembic sont appliquées au démarrage du conteneur API. Pour activer la collecte, configurer `COLLECTE_ACTIVE=true` et au moins une cible Sénat dans `SENAT_CIBLES` au format `session:texte` (ajouter `:commission` pour une cible en commission). La collecte est planifiée à 06:00, heure `Europe/Paris` par défaut ; `COLLECTE_BUDGET_EXAMEN=true` ajoute le passage de 19:00. Ces options sont désactivées par défaut et la collecte nécessite les modules du lot P1. Après chaque collecte, le lot 2 traite les changements reçus : rattachement aux mesures, statut, date d'entrée en vigueur et résumé (`leypilot/taches/suivi_mesures.py`, lançable à la main avec `python -m leypilot.taches.suivi_mesures`).
+Les migrations Alembic sont appliquées au démarrage du conteneur API. Pour activer la collecte, configurer `COLLECTE_ACTIVE=true` et au moins une cible Sénat dans `SENAT_CIBLES` au format `session:texte` (ajouter `:commission` pour une cible en commission). La collecte est planifiée à 06:00, heure `Europe/Paris` par défaut ; `COLLECTE_BUDGET_EXAMEN=true` ajoute le passage de 19:00. Ces options sont désactivées par défaut et la collecte nécessite les modules du lot P1. Après chaque collecte, la chaîne de nuit suit la cascade, une tâche après l'autre (une tâche en échec n'arrête pas les suivantes) :
+
+1. lot 2 : rattachement des changements aux mesures, statut, date d'entrée en vigueur et résumé (`python -m leypilot.taches.suivi_mesures`) ;
+2. lot 3 : chiffrage de chaque mesure pour chaque client qui a déclaré le dispositif ; rien n'est recalculé quand rien n'a changé (`python -m leypilot.taches.chiffrage`) ;
+3. lot 4 : alertes, actions proposées (G4, seulement pour une mesure votée, règle A5) et notifications urgentes, puis relances (`python -m leypilot.taches.generer_alertes generer`).
+
+### Démonstration
+
+Pour remplir une base neuve avec le client B (24 clients fictifs, un amendement fictif qui ramène le taux du CII de 20 %, taux en vigueur, à 10 %, puis le texte adopté, chiffrage et alertes : 80 000 € → 40 000 €), lancer une fois :
+
+```bash
+docker compose exec api python -m leypilot.taches.demo
+```
+
+La commande demande le mot de passe des trois comptes de démonstration (`consultant1@leypilot.demo` à `consultant3@leypilot.demo`) ; le client B est dans le portefeuille de `consultant1`. Les documents sont marqués « fictif » et datés par rapport au jour du lancement (entrée en vigueur au 1er janvier suivant). Sans compte, le bouton « Voir la démo » de l'écran de connexion montre les maquettes validées, sans base.
 
 Avant le premier démarrage, renseigner dans `.env` un `JWT_SECRET` aléatoire d'au moins 32 caractères (sinon la connexion est refusée) et, pour les notifications, les clés produites par `python -m leypilot.api.push cles`.
+
+### Paramètres légaux (CIR, CII, JEI)
+
+Le moteur lit ses taux, plafonds et conditions dans `openfisca_leypilot/parametres/` (`cir.yaml`, `cii.yaml`, `jei.yaml`), une valeur par date d'effet, chacune avec son lien Légifrance. Ces valeurs ont été relues dans toutes les versions des articles 244 quater B et 44 sexies-0 A du CGI (fonds LEGI de la DILA, celui que la collecte récupère chaque nuit). Chaque nuit, le chiffrage compare le YAML à la dernière version collectée et signale tout écart dans son bilan ; pour le vérifier à la main :
+
+```bash
+docker compose exec api python -m leypilot.calcul.loi            # articles en base
+python -m leypilot.calcul.loi --archive LEGI_AAAAMMJJ-HHMMSS.tar.gz
+```
+
+Le moteur ne change jamais le YAML lui-même : un écart est corrigé par un humain. Pour la JEI, le moteur vérifie les conditions (âge, taille, part des dépenses de recherche) et garde l'aide déclarée par le client ; il ne recalcule pas les exonérations.
 
 ## État de la plateforme
 
