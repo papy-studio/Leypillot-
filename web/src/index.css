@@ -512,3 +512,9 @@ a.tr:hover, .tr.is-hl { background: var(--cream); }
   .decision-form { min-width: 0; }
 }
 .citation { font-size: 14px; color: var(--ink-2); border-left: 3px solid var(--amber); padding: 4px 0 4px 12px; margin: 10px 0; }
+
+/* Trace du calcul (fiche client réelle) */
+.trace { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 14px; color: var(--ink-2); }
+.trace summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.trace ol { margin: 10px 0 6px; padding-left: 20px; display: grid; gap: 6px; }
+.trace li strong { color: var(--ink); }

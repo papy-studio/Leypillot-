@@ -149,7 +149,21 @@ LLM_CLE_API=<votre clé Groq>
 
 Sans ces valeurs, l'application fonctionne sans LLM : les résumés sont produits par gabarit. L'usage d'un LLM externe sur des textes publics reste à faire valider par Leyton.
 
-Les migrations Alembic sont appliquées au démarrage du conteneur API. Pour activer la collecte, configurer `COLLECTE_ACTIVE=true` et au moins une cible Sénat dans `SENAT_CIBLES` au format `session:texte` (ajouter `:commission` pour une cible en commission). La collecte est planifiée à 06:00, heure `Europe/Paris` par défaut ; `COLLECTE_BUDGET_EXAMEN=true` ajoute le passage de 19:00. Ces options sont désactivées par défaut et la collecte nécessite les modules du lot P1. Après chaque collecte, le lot 2 traite les changements reçus : rattachement aux mesures, statut, date d'entrée en vigueur et résumé (`leypilot/taches/suivi_mesures.py`, lançable à la main avec `python -m leypilot.taches.suivi_mesures`).
+Les migrations Alembic sont appliquées au démarrage du conteneur API. Pour activer la collecte, configurer `COLLECTE_ACTIVE=true` et au moins une cible Sénat dans `SENAT_CIBLES` au format `session:texte` (ajouter `:commission` pour une cible en commission). La collecte est planifiée à 06:00, heure `Europe/Paris` par défaut ; `COLLECTE_BUDGET_EXAMEN=true` ajoute le passage de 19:00. Ces options sont désactivées par défaut et la collecte nécessite les modules du lot P1. Après chaque collecte, la chaîne de nuit suit la cascade, une tâche après l'autre (une tâche en échec n'arrête pas les suivantes) :
+
+1. lot 2 : rattachement des changements aux mesures, statut, date d'entrée en vigueur et résumé (`python -m leypilot.taches.suivi_mesures`) ;
+2. lot 3 : chiffrage de chaque mesure pour chaque client qui a déclaré le dispositif ; rien n'est recalculé quand rien n'a changé (`python -m leypilot.taches.chiffrage`) ;
+3. lot 4 : alertes, actions proposées (G4, seulement pour une mesure votée, règle A5) et notifications urgentes, puis relances (`python -m leypilot.taches.generer_alertes generer`).
+
+### Démonstration
+
+Pour remplir une base neuve avec le fil rouge du client B (24 clients fictifs, l'amendement CII 30 % → 20 % puis le texte adopté, chiffrage et alertes), lancer une fois :
+
+```bash
+docker compose exec api python -m leypilot.taches.demo
+```
+
+La commande demande le mot de passe des trois comptes de démonstration (`consultant1@leypilot.demo` à `consultant3@leypilot.demo`) ; le client B est dans le portefeuille de `consultant1`. Les documents sont marqués « fictif » et datés par rapport au jour du lancement (entrée en vigueur au 1er janvier suivant). Sans compte, le bouton « Voir la démo » de l'écran de connexion montre les maquettes validées, sans base.
 
 Avant le premier démarrage, renseigner dans `.env` un `JWT_SECRET` aléatoire d'au moins 32 caractères (sinon la connexion est refusée) et, pour les notifications, les clés produites par `python -m leypilot.api.push cles`.
 

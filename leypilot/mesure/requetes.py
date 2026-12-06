@@ -9,16 +9,20 @@ impacts de la personne 3.
 - ``mesures_modifiees_depuis`` : les mesures à (re)chiffrer depuis le dernier passage.
 - ``mesures_publiees_depuis`` : les mesures publiées au JO, déclencheur de M3.
 - ``vue_mesure`` : une mesure, par son identifiant (aussi pour l'historique affiché par P5).
+- ``vers_mesure_chiffrable`` : une mesure au format que lit le moteur de calcul (P3).
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from leypilot.calcul.interface import MesureChiffrable
 from leypilot.commun.modeles.mesure import Mesure, ResumeMesure, TransitionMesure
 from leypilot.mesure.dates import jours_restants
 from leypilot.mesure.graduation import Niveau, niveau
@@ -130,4 +134,60 @@ def mesures_publiees_depuis(session: Session, depuis: datetime) -> list[Mesure]:
             .distinct()
             .order_by(Mesure.id)
         )
+    )
+
+
+class NonChiffrable(ValueError):
+    """La mesure ne peut pas encore partir au moteur ; le message dit pourquoi."""
+
+
+_NOMBRE = re.compile(r"-?\d+(?:[.,]\d+)?")
+
+
+def valeur_numerique(texte: str | None) -> Decimal | None:
+    """« 30 % » → 0.30 ; « 400 000 € » → 400000 ; ``None`` si aucun nombre n'est lisible.
+
+    Les espaces (y compris insécables) séparent les milliers ; la virgule est décimale.
+    """
+    if not texte:
+        return None
+    compact = re.sub(r"[\s  ]", "", texte)
+    trouve = _NOMBRE.search(compact)
+    if trouve is None:
+        return None
+    try:
+        nombre = Decimal(trouve.group().replace(",", "."))
+    except InvalidOperation:
+        return None
+    if "%" in compact:
+        nombre = nombre / 100
+    return nombre.normalize()
+
+
+def vers_mesure_chiffrable(vue: VueMesure) -> MesureChiffrable:
+    """Une mesure au format du moteur de calcul (contrat P2 → P3).
+
+    Lève ``NonChiffrable`` quand il manque ce dont le moteur a besoin : mesure abandonnée,
+    valeurs illisibles ou date d'entrée en vigueur inconnue. Le moteur décide ensuite
+    seul si le dispositif et le paramètre sont gérés (statut « impossible » sinon).
+    """
+    if vue.statut == StatutMesure.ABANDONNEE:
+        raise NonChiffrable("mesure abandonnée")
+    ancienne = valeur_numerique(vue.ancienne_valeur)
+    nouvelle = valeur_numerique(vue.nouvelle_valeur)
+    if ancienne is None or nouvelle is None:
+        raise NonChiffrable(
+            f"valeurs non numériques ({vue.ancienne_valeur!r} → {vue.nouvelle_valeur!r})"
+        )
+    if vue.date_entree_vigueur is None:
+        raise NonChiffrable("date d'entrée en vigueur inconnue")
+    return MesureChiffrable(
+        mesure_id=vue.id,
+        dispositif=vue.dispositif.value,
+        parametre=vue.parametre,
+        ancienne_valeur=ancienne,
+        nouvelle_valeur=nouvelle,
+        date_effet=vue.date_entree_vigueur,
+        date_certaine=vue.nature_date == NatureDate.CERTAINE,
+        citation=vue.citation or vue.clause_entree_vigueur or vue.article_vise,
     )

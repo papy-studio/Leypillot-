@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom'
 import { useState } from 'react'
 import Icon from './Icon'
 import { Avatar } from './ui'
-import { alerts } from '../data'
+import { usePortefeuille } from '../portefeuille'
 import { useSession } from '../useSession'
 
 const NAV = [
@@ -10,13 +10,15 @@ const NAV = [
   { to: '/veille', label: 'Veille réglementaire', icon: 'activity' },
   { to: '/mesures', label: 'Mesures', icon: 'file' },
   { to: '/clients', label: 'Clients', icon: 'users' },
-  { to: '/alertes', label: 'Alertes et actions', icon: 'bell', badge: alerts.filter((a) => a.status === 'urgentes').length },
+  { to: '/alertes', label: 'Alertes et actions', icon: 'bell', badge: true },
   { to: '/historique', label: 'Historique', icon: 'clock' },
 ]
 
 export default function Sidebar() {
   const [open, setOpen] = useState(false)
   const { mode, consultant, seDeconnecter } = useSession()
+  const { alerts } = usePortefeuille()
+  const urgentes = alerts.filter((a) => a.status === 'urgentes').length
   return (
     <aside className={`sidebar ${open ? 'is-open' : ''}`}>
       <div className="brand-row">
@@ -46,7 +48,7 @@ export default function Sidebar() {
                 <NavLink to={n.to} end={n.end} onClick={() => setOpen(false)}>
                   <Icon name={n.icon} size={18} />
                   <span>{n.label}</span>
-                  {n.badge ? <span className="nav-badge">{n.badge}</span> : null}
+                  {n.badge && urgentes ? <span className="nav-badge">{urgentes}</span> : null}
                 </NavLink>
               </li>
             ))}

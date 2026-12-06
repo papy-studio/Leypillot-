@@ -67,6 +67,106 @@ export interface EtatSource {
   alerte: string | null
 }
 
+// Portefeuille du consultant (leypilot/api/routes_portefeuille.py), au format de data.ts.
+export interface PortefeuilleApi {
+  thresholds: { amount: number; weeks: number }
+  clients: ClientApi[]
+  measures: MesureVueApi[]
+  alerts: AlerteVueApi[]
+}
+
+export interface ClientApi {
+  id: string
+  name: string
+  sector: string
+  city: string
+  initials: string
+  dispositifs: string[]
+  activeMeasures: number
+  atStake: number
+  weeks: number | null
+  priority: 'urgent' | 'suivre' | 'sous-seuil'
+  tag: string | null
+  profilComplet: boolean
+}
+
+export interface MesureVueApi {
+  id: string
+  title: string
+  short: string
+  source: string
+  ref: string
+  stage: 'proposee' | 'votee' | 'publiee' | 'appliquee'
+  dispositif: string
+  clients: number
+  detected: string
+  impact: number | null
+  validated: boolean
+  effective: string | null
+  resume: string | null
+}
+
+export interface AlerteVueApi {
+  id: string
+  clientId: string | null
+  clientName: string | null
+  measureId: string
+  priority: 'urgent' | 'suivre' | 'sous-seuil'
+  title: string
+  detail: string
+  amount: number | null
+  weeks: number | null
+  status: 'urgentes' | 'a-traiter' | 'traitees'
+  nbClients: number
+}
+
+export interface EtapeCalcul {
+  libelle: string
+  valeur: string
+  source: string
+}
+
+export interface ImpactApi {
+  measureId: string
+  title: string
+  short: string
+  stage: MesureVueApi['stage']
+  dispositif: string
+  parametre: string
+  ancienneValeur: string | null
+  nouvelleValeur: string | null
+  effective: string | null
+  aideActuelle: number | null
+  aideReforme: number | null
+  ecart: number | null
+  statut: string
+  motif: string | null
+  provisoire: boolean
+  champsManquants: string[]
+  traceActuelle: EtapeCalcul[]
+  traceReforme: EtapeCalcul[]
+  calculeLe: string | null
+}
+
+export interface ActionApi {
+  id: number
+  type: string
+  libelle: string
+  texte: string
+  score: number
+  echeance: string | null
+  measureId: string
+  aTraiter: boolean
+}
+
+export interface FicheClientApi {
+  client: ClientApi
+  impacts: ImpactApi[]
+  actions: ActionApi[]
+}
+
+export type MotifPasUtile = 'deja_connu' | 'client_non_concerne' | 'montant_trop_faible' | 'trop_tot' | 'information_erronee' | 'autre'
+
 export class ErreurApi extends Error {
   readonly statut: number
 
@@ -140,4 +240,11 @@ export const api = {
   abonnerPush: (abonnement: PushSubscriptionJSON) => requete<void>('/push/abonnements', { method: 'POST', body: JSON.stringify(abonnement) }),
   desabonnerPush: (endpoint: string) => requete<void>('/push/desabonnement', { method: 'POST', body: JSON.stringify({ endpoint }) }),
   supervision: () => requete<EtatSource[]>('/supervision/collecte'),
+  portefeuille: () => requete<PortefeuilleApi>('/portefeuille'),
+  ficheClient: (id: string) => requete<FicheClientApi>(`/portefeuille/clients/${id}`),
+  alerteLue: (id: string) => requete<void>(`/alertes/${id}/lue`, { method: 'POST' }),
+  avisAlerte: (id: string, utile: boolean, motif: MotifPasUtile | null = null) =>
+    requete<void>(`/alertes/${id}/avis`, { method: 'POST', body: JSON.stringify({ utile, motif }) }),
+  actionsAFaire: () => requete<{ id: number; client_id: number; texte: string; echeance: string | null }[]>('/alertes/actions'),
+  indicateurs: () => requete<{ part_alertes_utiles: number | null }>('/alertes/indicateurs'),
 }
