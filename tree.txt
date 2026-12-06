@@ -1,0 +1,36 @@
+Folder PATH listing
+Volume serial number is 1E6D-40FE
+C:.
++---.github
+|   \---workflows
++---docs
+|   +---adr
+|   \---conception
++---donnees_exemple
++---leypilot
+|   +---alertes
+|   +---api
+|   +---calcul
+|   +---collecte
+|   +---commun
+|   |   +---llm
+|   |   |   \---prompts
+|   |   \---modeles
+|   +---mesure
+|   |   \---sql
+|   \---taches
++---migrations
++---openfisca_leypilot
+|   +---parametres
+|   +---tests
+|   \---variables
++---tests
+|   +---fil_rouge
+|   \---unitaires
+|       +---alertes
+|       +---api
+|       +---calcul
+|       +---collecte
+|       +---commun_llm
+|       \---mesure
+\---web
