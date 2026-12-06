@@ -93,12 +93,13 @@ def proposer_actions(session: Session, alerte_ids: list[int], aujourd_hui: date)
     catalogue = {
         t.code: t for t in session.scalars(select(ActionTypeOrm).where(ActionTypeOrm.actif))
     }
-    existantes = set(
-        session.execute(
+    existantes: set[tuple[int, int, str]] = set(
+        (alerte_id, client_id, type_)
+        for alerte_id, client_id, type_ in session.execute(
             select(ActionOrm.alerte_id, ActionOrm.client_id, ActionOrm.action_type).where(
                 ActionOrm.alerte_id.in_(alerte_ids)
             )
-        ).tuples()
+        )
     )
     creees: list[ActionOrm] = []
     for alerte in session.scalars(select(AlerteOrm).where(AlerteOrm.id.in_(alerte_ids))):

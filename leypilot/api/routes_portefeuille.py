@@ -49,6 +49,12 @@ MOIS = "janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.".split
 STATUTS_NON_CHIFFRES = {"non_concerne"}
 
 
+def _ecart_fiable(impact: Impact) -> Decimal | None:
+    """L'écart compte comme argent en jeu seulement si le chiffrage est « ok » (même
+    règle que le lot 4) ; un chiffrage « à vérifier » reste visible dans la fiche client."""
+    return impact.ecart if impact.statut_chiffrage == "ok" else None
+
+
 def _date_courte(jour: date | None) -> str | None:
     return None if jour is None else f"{jour.day} {MOIS[jour.month - 1]}"
 
@@ -146,7 +152,7 @@ def _priorite(
 
 
 def _vue_mesure(session: Session, mesure: Mesure, impacts: list[Impact]) -> dict:
-    ecarts = [i.ecart for i in impacts if i.ecart is not None]
+    ecarts = [e for i in impacts if (e := _ecart_fiable(i)) is not None]
     return {
         "id": str(mesure.id),
         "title": _titre(mesure),
@@ -173,7 +179,7 @@ def _vue_client(
     seuils: tuple[Decimal, int],
     urgents: frozenset[int] | set[int] = frozenset(),
 ) -> dict:
-    en_jeu = sum((i.ecart for i in impacts if i.ecart and i.ecart > 0), Decimal(0))
+    en_jeu = sum((e for i in impacts if (e := _ecart_fiable(i)) and e > 0), Decimal(0))
     delais = [
         (m.date_entree_vigueur - aujourd_hui).days
         for i in impacts

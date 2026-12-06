@@ -16,9 +16,12 @@ const STATUT_CHIFFRAGE: Record<string, { label: string; tone: 'ok' | 'amber' | '
   impossible: { label: 'Pas encore chiffrable', tone: 'quiet' },
 }
 
-function valeur(v: string) {
+// Les étapes de la JEI ne sont pas toutes des euros : un âge, une condition remplie.
+function valeur(v: string, libelle = '') {
   const n = Number(v)
   if (Number.isNaN(n)) return v
+  if (libelle.includes('(années)')) return `${n} ans`
+  if (libelle.includes('(1 si oui)')) return n ? 'oui' : 'non'
   return n > 0 && n < 1 ? `${Math.round(n * 1000) / 10} %` : euro(n)
 }
 
@@ -78,7 +81,7 @@ function Impact({ i }: { i: ImpactApi }) {
           <ol>
             {i.traceReforme.map((e, n) => (
               <li key={n}>
-                <span>{e.libelle}</span> <strong>{valeur(e.valeur)}</strong>{' '}
+                <span>{e.libelle}</span> <strong>{valeur(e.valeur, e.libelle)}</strong>{' '}
                 {e.source.startsWith('http') ? (
                   <a href={e.source} target="_blank" rel="noreferrer" className="muted small">
                     source

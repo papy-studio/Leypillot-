@@ -48,6 +48,7 @@ class BilanSuivi:
     a_valider: list[int] = field(default_factory=list)  # rattachements soumis au consultant
     retenus: list[tuple[int, str]] = field(default_factory=list)  # gardés par le lot 1
     erreurs: list[str] = field(default_factory=list)
+    ignores: list[tuple[int, str]] = field(default_factory=list)  # rejetés dès le départ
     resumes_refaits: list[int] = field(default_factory=list)
     appliquees: list[int] = field(default_factory=list)
 
@@ -58,6 +59,7 @@ class BilanSuivi:
             f"{len(self.mesures_modifiees)} modifiée(s), "
             f"{len(self.a_valider)} rattachement(s) à valider, "
             f"{len(self.retenus)} retenu(s) par le lot 1, "
+            f"{len(self.ignores)} ignoré(s) (déjà rejetés), "
             f"{len(self.resumes_refaits)} résumé(s) refait(s), "
             f"{len(self.appliquees)} mesure(s) entrée(s) en vigueur, "
             f"{len(self.erreurs)} erreur(s)"
@@ -105,6 +107,8 @@ def suivre_mesures(
             continue
         bilan.traites += 1
         bilan.erreurs.extend(f"Changement {changement.identifiant} : {e}" for e in resultat.erreurs)
+        if resultat.ignore is not None:
+            bilan.ignores.append((changement.identifiant, resultat.ignore))
         if resultat.en_attente_id is not None:
             bilan.a_valider.append(resultat.en_attente_id)
         elif resultat.mesure_id is not None:

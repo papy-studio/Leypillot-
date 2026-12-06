@@ -8,9 +8,10 @@ Ce que la commande fait, sans rien supprimer :
    (``consultant1@leypilot.demo`` à ``consultant3@leypilot.demo``, même mot de passe) ;
 2. charge les 24 clients fictifs du lot 3 (dont le client B) ;
 3. enregistre, comme le ferait la collecte du lot 1, deux documents fictifs de
-   l'Assemblée nationale : l'amendement qui ramène le taux du CII de 30 % à 20 %, puis le
-   texte adopté. Les dates sont calées sur aujourd'hui : entrée en vigueur au 1er janvier
-   suivant, soit quelques semaines pour agir ;
+   l'Assemblée nationale : l'amendement qui ramène le taux du CII de 20 % (taux en
+   vigueur, lu dans la loi) à 10 %, puis le texte adopté. Les dates sont calées sur
+   aujourd'hui : entrée en vigueur au 1er janvier suivant, soit quelques semaines pour
+   agir. Le client B (400 000 € de dépenses) passe de 80 000 € à 40 000 € ;
 4. lance la chaîne de nuit : lot 2 (mesures), lot 3 (chiffrage), lot 4 (alertes, actions).
 
 Les documents sont marqués « fictif » : ce ne sont pas de vrais textes officiels.
@@ -40,8 +41,9 @@ journal = logging.getLogger(__name__)
 
 URL_AN = "https://www.assemblee-nationale.fr/"
 PASSAGE = (
-    "I. – Au premier alinéa du k du II de l'article 244 quater B du code général des impôts, "
-    "le taux : « 30 % » est remplacé par le taux : « 20 % ». "
+    "I. – À la quatrième phrase du premier alinéa du I de l'article 244 quater B du code "
+    "général des impôts, "
+    "le taux : « 20 % » est remplacé par le taux : « 10 % ». "
     "II. – Le I s'applique aux dépenses exposées à compter du 1er janvier {annee}."
 )
 

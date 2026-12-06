@@ -49,6 +49,11 @@ VUE = VueMesure(
         ("400 000 €", Decimal("400000")),
         ("400 000 euros", Decimal("400000")),
         ("8 ans", Decimal("8")),
+        # Valeurs vues le 6 décembre dans les amendements réels du PLF 2027.
+        ("100 millions d'euros", Decimal("100000000")),
+        ("1 million", Decimal("1000000")),
+        ("2,5 milliards d'euros", Decimal("2500000000")),
+        ("31 décembre 2025", None),
         ("la moitié", None),
         (None, None),
     ],

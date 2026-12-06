@@ -1,19 +1,28 @@
 # Paramètres du crédit d'impôt innovation (CII) · lot 3 (P3)
 # Chaque valeur a une date d'effet et une source.
-# ATTENTION : valeurs d'exemple du fil rouge. Vérifie chacune sur Légifrance
-# avant de t'en servir pour de vrai.
+# Valeurs relues le 6 décembre 2026 dans toutes les versions de l'article 244 quater B
+# du CGI (fonds LEGI de la DILA, récupéré par la collecte) : python -m leypilot.calcul.loi
+# Le CII vit dans cet article : taux à la quatrième phrase du premier alinéa du I,
+# dépenses et plafond au k du II. Le k s'arrête au 31 décembre 2027 (texte en vigueur).
 # Les noms (taux, plafond_depenses, seuil_effectif_pme...) sont ceux que P2 doit
 # mettre dans le champ « parametre » d'une mesure.
 
 taux:
-  description: Taux du crédit d'impôt innovation (PME)
-  reference: https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006303754  # à vérifier
+  description: Taux du crédit d'impôt innovation (PME, hors outre-mer et Corse)
+  # version en vigueur, qui porte le taux de 20 % (les versions précédentes : 30 % du
+  # 1er janvier 2023, LEGIARTI000046868633 ; 20 % depuis 2013, LEGIARTI000026948341)
+  reference: https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053544409
   valeurs:
+    "2013-01-01": 0.20
     "2023-01-01": 0.30
+    # Loi de finances pour 2025 : version LEGI du 16 février 2025 (LEGIARTI000051215816),
+    # pour les dépenses exposées à compter du 1er janvier 2025. Le moteur lit la valeur
+    # au 31 décembre de l'exercice : seule l'année compte.
+    "2025-01-01": 0.20
 
 plafond_depenses:
   description: Plafond annuel des dépenses d'innovation retenues (euros)
-  reference: https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006303754  # à vérifier
+  reference: https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053544409
   valeurs:
     "2013-01-01": 400000
 

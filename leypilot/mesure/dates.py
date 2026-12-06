@@ -117,13 +117,35 @@ def chercher_clause(texte: str, date_publication: date | None = None) -> DateVig
     return None
 
 
+# Fin du dispositif d'un amendement : la suite (exposé sommaire à l'AN, objet au Sénat)
+# explique l'amendement mais ne fixe aucune date. Vu le 6 décembre sur le PLF : « En
+# l'état du droit, l'application du CII est bornée au 31 décembre 2024 » était lu comme
+# une date d'entrée en vigueur certaine.
+_EXPOSE = re.compile(r"\n\s*(?:Exposé sommaire|Objet)\s*:", re.IGNORECASE)
+
+
+def partie_normative(texte: str) -> str:
+    """Le texte sans l'exposé des motifs de l'amendement (s'il y en a un)."""
+    coupure = _EXPOSE.search(texte)
+    return texte[: coupure.start()] if coupure else texte
+
+
+def _dates_des_valeurs(changement: Changement) -> set[date]:
+    """Dates que la mesure remplace ou introduit : ce ne sont pas des dates d'effet."""
+    return {
+        jour
+        for valeur in (changement.ancienne_valeur, changement.nouvelle_valeur)
+        if valeur and (jour := premiere_date(valeur)) is not None
+    }
+
+
 def _dater_par_llm(changement: Changement, service: ServiceLLM) -> DateVigueur | None:
     try:
         reponse = service.generer(
             "a4_date",
             DateLLM,
             {
-                "texte": changement.texte_source,
+                "texte": partie_normative(changement.texte_source),
                 "article_vise": changement.article_vise,
                 "parametre": changement.parametre,
             },
@@ -131,7 +153,12 @@ def _dater_par_llm(changement: Changement, service: ServiceLLM) -> DateVigueur |
     except ErreurLLM as erreur:
         journal.info("A4 : secours LLM indisponible (%s).", erreur)
         return None
-    if reponse.date is None or not citation_verifiee(reponse.clause, changement.texte_source):
+    normatif = partie_normative(changement.texte_source)
+    if reponse.date is None or not citation_verifiee(reponse.clause, normatif):
+        return None
+    if reponse.date in _dates_des_valeurs(changement):
+        # « la date : 31 décembre 2027 est remplacée par 31 décembre 2030 » : 2030 est la
+        # nouvelle valeur du paramètre, pas la date d'entrée en vigueur.
         return None
     lue = premiere_date(reponse.clause or "")
     nature = NatureDate.CERTAINE if lue == reponse.date else NatureDate.ESTIMEE
@@ -144,8 +171,10 @@ def dater(
     date_publication: date | None = None,
     service_llm: ServiceLLM | None = None,
 ) -> DateVigueur | None:
-    for zone in (changement.passage_cite, changement.texte_source):
-        if trouvee := chercher_clause(zone, date_publication):
+    for zone in (changement.passage_cite, partie_normative(changement.texte_source)):
+        if (trouvee := chercher_clause(zone, date_publication)) and trouvee.date not in (
+            _dates_des_valeurs(changement)
+        ):
             return trouvee
     if service_llm is not None and (trouvee := _dater_par_llm(changement, service_llm)):
         return trouvee

@@ -4,11 +4,13 @@ import io
 import tarfile
 from datetime import date
 
-from aide_collecte import DECRET, LOI, fabriquer_archive_an, fabriquer_archive_jorf
+import httpx
+import pytest
+from aide_collecte import DECRET, LOI, amendement_an, fabriquer_archive_an, fabriquer_archive_jorf
 
 from leypilot.collecte.completude import controler_numeros, controler_sommaire, trous
 from leypilot.collecte.sources import assemblee, bofip, jorf, senat
-from leypilot.collecte.sources.base import Source, TypeTexte, etape_depuis_sort
+from leypilot.collecte.sources.base import Source, TypeTexte, etape_depuis_sort, telecharger
 from leypilot.collecte.sources.dila import archives_publiees
 
 # ------------------------------------------------------------------ complétude
@@ -81,6 +83,19 @@ def test_le_connecteur_an_ne_filtre_pas_par_date(tmp_path, monkeypatch):
     monkeypatch.setattr(assemblee, "telecharger", lambda *_: archive)
     (collecte,) = assemblee.ConnecteurAN(tmp_path).recuperer(date(2026, 11, 26))
     assert [d.etape for d in collecte.documents] == ["adoption"]
+
+
+def test_an_valeur_absente_au_format_xsi_nil():
+    """Vu le 6 décembre sur le vrai fichier de l'AN : une date sans valeur s'écrit
+    {"@xsi:nil": "true"}. Le connecteur s'arrêtait net sur le premier amendement concerné."""
+    nul = {"@xmlns:xsi": "http://www.w3.org/2001/XMLSchema-instance", "@xsi:nil": "true"}
+    donnees = amendement_an(2211, "<p>Le taux est porté à 20 %.</p>")
+    donnees["amendement"]["cycleDeVie"].update(dateSort=nul, sort=nul)
+
+    document = assemblee.document_amendement(donnees)
+
+    assert document.date_document == date(2024, 10, 17)  # date du dépôt
+    assert document.etape is None and document.etat["date_sort"] is None
 
 
 def test_sort_vers_etape():
@@ -256,3 +271,62 @@ def test_bofip_prend_une_archive_parue_apres_sa_date_de_fin(monkeypatch, tmp_pat
     (vide,) = connecteur.recuperer(date.today())
     assert (vide.fichier, vide.documents) == (None, [])
     assert vide.controle.complet
+
+
+# ------------------------------------------------------------------ téléchargement
+
+
+class _CoupeAuMilieu(httpx.ByteStream):
+    """Corps qui envoie la moitié puis coupe, comme le serveur de la DILA le 6 décembre."""
+
+    def __iter__(self):
+        yield self._stream[: len(self._stream) // 2]
+        raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+
+
+def _serveur_qui_coupe(contenu: bytes, plages: list, etag: str = '"v1"', change: bytes = b""):
+    """Coupe la première réponse au milieu. Si ``change`` est donné, le fichier a été
+    republié entre-temps : le serveur ignore alors la reprise (If-Range) et renvoie tout."""
+
+    def serveur(requete: httpx.Request) -> httpx.Response:
+        plage, si = requete.headers.get("Range"), requete.headers.get("If-Range")
+        plages.append((plage, si))
+        if plage is None:
+            entetes = {"ETag": etag, "Content-Length": str(len(contenu))}
+            return httpx.Response(200, headers=entetes, stream=_CoupeAuMilieu(contenu))
+        if change:
+            return httpx.Response(200, headers={"ETag": '"v2"'}, content=change)
+        debut = int(plage.removeprefix("bytes=").rstrip("-"))
+        entetes = {"Content-Range": f"bytes {debut}-{len(contenu) - 1}/{len(contenu)}"}
+        return httpx.Response(206, headers=entetes, content=contenu[debut:])
+
+    return httpx.MockTransport(serveur)
+
+
+def test_telecharger_reprend_apres_une_coupure(tmp_path):
+    contenu, plages = bytes(range(256)) * 100, []
+    with httpx.Client(transport=_serveur_qui_coupe(contenu, plages)) as client:
+        chemin = telecharger(client, "https://exemple/LEGI.tar.gz", tmp_path / "L.tar.gz", pause=0)
+
+    assert chemin.read_bytes() == contenu
+    assert plages == [(None, None), (f"bytes={len(contenu) // 2}-", '"v1"')]
+    assert not (tmp_path / "L.tar.gz.partiel").exists()
+
+
+def test_telecharger_repart_de_zero_si_le_fichier_a_change(tmp_path):
+    """Vu le 6 décembre : l'AN a republié son archive pendant le téléchargement."""
+    ancien, nouveau, plages = b"A" * 1000, b"B" * 1200, []
+    with httpx.Client(transport=_serveur_qui_coupe(ancien, plages, change=nouveau)) as client:
+        chemin = telecharger(client, "https://exemple/AN.zip", tmp_path / "AN.zip", pause=0)
+
+    assert chemin.read_bytes() == nouveau  # jamais un mélange des deux
+
+
+def test_telecharger_abandonne_apres_le_dernier_essai(tmp_path):
+    def serveur(_requete: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("injoignable")
+
+    with httpx.Client(transport=httpx.MockTransport(serveur)) as client:
+        with pytest.raises(httpx.ConnectError):
+            telecharger(client, "https://exemple/x", tmp_path / "x", essais=2, pause=0)
+    assert not (tmp_path / "x").exists()

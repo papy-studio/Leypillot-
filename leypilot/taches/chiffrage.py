@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from leypilot.calcul.clients import clients_concernes, entrees_client
 from leypilot.calcul.enregistrement import chiffrer_et_enregistrer
+from leypilot.calcul.loi import controler, versions_en_base
 from leypilot.commun.modeles.mesure import Mesure
 from leypilot.mesure.requetes import NonChiffrable, vers_mesure_chiffrable, vue_mesure
 from leypilot.mesure.schemas import StatutMesure
@@ -37,12 +38,29 @@ class BilanChiffrage:
     impacts: int = 0
     ecartees: list[tuple[int, str]] = field(default_factory=list)  # (mesure, motif)
     erreurs: list[str] = field(default_factory=list)
+    # Paramètres du YAML que la dernière version de la loi (fonds LEGI) contredit.
+    loi_a_verifier: list[str] = field(default_factory=list)
 
     def resume(self) -> str:
         return (
             f"{self.mesures} mesure(s) chiffrée(s), {self.impacts} impact(s) à jour, "
-            f"{len(self.ecartees)} mesure(s) non chiffrable(s), {len(self.erreurs)} erreur(s)"
+            f"{len(self.ecartees)} mesure(s) non chiffrable(s), {len(self.erreurs)} erreur(s), "
+            f"{len(self.loi_a_verifier)} paramètre(s) à revoir face à la loi"
         )
+
+
+def controler_parametres(session: Session) -> list[str]:
+    """Compare le YAML à la dernière version des articles suivis, rangée par la collecte
+    LEGI. Ne change rien : un humain corrige le YAML (python -m leypilot.calcul.loi)."""
+    a_revoir = []
+    for version in versions_en_base(session):
+        for c in controler(version.article, version.texte, version.date_debut):
+            if c.etat != "ok":
+                a_revoir.append(
+                    f"{c.dispositif} {c.parametre} ({c.etat}) : YAML {c.yaml}, loi {c.loi} "
+                    f"(article {version.article}, version du {version.date_debut}, {version.url})"
+                )
+    return a_revoir
 
 
 def chiffrer_mesures(session: Session, aujourd_hui: date) -> BilanChiffrage:
@@ -74,6 +92,7 @@ def chiffrer_mesures(session: Session, aujourd_hui: date) -> BilanChiffrage:
             continue
         bilan.mesures += 1
         bilan.impacts += len(clients)
+    bilan.loi_a_verifier = controler_parametres(session)
     return bilan
 
 
@@ -90,6 +109,8 @@ def executer_chiffrage(
         journal.info("Lot 3 : mesure %s non chiffrable : %s", mesure_id, motif)
     for erreur in bilan.erreurs:
         journal.warning("Lot 3 : %s", erreur)
+    for ecart in bilan.loi_a_verifier:
+        journal.warning("Lot 3 : paramètre à revoir, %s", ecart)
     return bilan
 
 

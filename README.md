@@ -81,7 +81,7 @@ Le backend est dans `leypilot/` ; l'interface React/PWA est dans `web/`. Les dos
 
 ## Fil rouge : le client B
 
-Un même cas traverse les cinq lots et sert de test de bout en bout du MVP : le taux du CII passe de 30 % à 20 %, le client B a 400 000 € de dépenses éligibles, soit **400 000 € × (30 % − 20 %) = 40 000 € en jeu**, à six semaines de l'échéance. Chaque lot décrit ce que ce cas devient chez lui ; le scénario complet se trouve dans `tests/fil_rouge/`.
+Un même cas traverse les cinq lots et sert de test de bout en bout du MVP : le taux du CII passe de 30 % à 20 %, le client B a 400 000 € de dépenses éligibles, soit **400 000 € × (30 % − 20 %) = 40 000 € en jeu**, à six semaines de l'échéance. Chaque lot décrit ce que ce cas devient chez lui ; le scénario complet se trouve dans `tests/fil_rouge/`. C'est la vraie baisse de la loi de finances pour 2025 (dépenses exposées à compter du 1er janvier 2025) ; la démonstration, elle, part du taux en vigueur (20 %) et le ramène à 10 % (fictif), pour le même écart de 40 000 €.
 
 ## Démarrage
 
@@ -157,7 +157,7 @@ Les migrations Alembic sont appliquées au démarrage du conteneur API. Pour act
 
 ### Démonstration
 
-Pour remplir une base neuve avec le fil rouge du client B (24 clients fictifs, l'amendement CII 30 % → 20 % puis le texte adopté, chiffrage et alertes), lancer une fois :
+Pour remplir une base neuve avec le client B (24 clients fictifs, un amendement fictif qui ramène le taux du CII de 20 %, taux en vigueur, à 10 %, puis le texte adopté, chiffrage et alertes : 80 000 € → 40 000 €), lancer une fois :
 
 ```bash
 docker compose exec api python -m leypilot.taches.demo
@@ -166,6 +166,17 @@ docker compose exec api python -m leypilot.taches.demo
 La commande demande le mot de passe des trois comptes de démonstration (`consultant1@leypilot.demo` à `consultant3@leypilot.demo`) ; le client B est dans le portefeuille de `consultant1`. Les documents sont marqués « fictif » et datés par rapport au jour du lancement (entrée en vigueur au 1er janvier suivant). Sans compte, le bouton « Voir la démo » de l'écran de connexion montre les maquettes validées, sans base.
 
 Avant le premier démarrage, renseigner dans `.env` un `JWT_SECRET` aléatoire d'au moins 32 caractères (sinon la connexion est refusée) et, pour les notifications, les clés produites par `python -m leypilot.api.push cles`.
+
+### Paramètres légaux (CIR, CII, JEI)
+
+Le moteur lit ses taux, plafonds et conditions dans `openfisca_leypilot/parametres/` (`cir.yaml`, `cii.yaml`, `jei.yaml`), une valeur par date d'effet, chacune avec son lien Légifrance. Ces valeurs ont été relues dans toutes les versions des articles 244 quater B et 44 sexies-0 A du CGI (fonds LEGI de la DILA, celui que la collecte récupère chaque nuit). Chaque nuit, le chiffrage compare le YAML à la dernière version collectée et signale tout écart dans son bilan ; pour le vérifier à la main :
+
+```bash
+docker compose exec api python -m leypilot.calcul.loi            # articles en base
+python -m leypilot.calcul.loi --archive LEGI_AAAAMMJJ-HHMMSS.tar.gz
+```
+
+Le moteur ne change jamais le YAML lui-même : un écart est corrigé par un humain. Pour la JEI, le moteur vérifie les conditions (âge, taille, part des dépenses de recherche) et garde l'aide déclarée par le client ; il ne recalcule pas les exonérations.
 
 ## État de la plateforme
 

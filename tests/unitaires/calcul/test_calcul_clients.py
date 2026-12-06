@@ -14,7 +14,7 @@ MESURE_CII = MesureChiffrable(
     parametre="taux",
     ancienne_valeur=Decimal("0.30"),
     nouvelle_valeur=Decimal("0.20"),
-    date_effet=date(2026, 1, 1),
+    date_effet=date(2025, 1, 1),  # loi de finances pour 2025
     citation="le taux : « 30 % » est remplacé par le taux : « 20 % »",
 )
 
@@ -52,7 +52,7 @@ def test_client_b_entrees_du_moteur(session):
 
 def test_client_b_perd_40000_euros(session):
     client = client_b(session)
-    resultat = simuler_mesure(client.id, entrees_client(session, client, "CII"), MESURE_CII, 2026)
+    resultat = simuler_mesure(client.id, entrees_client(session, client, "CII"), MESURE_CII, 2025)
     assert resultat.statut == "ok"
     assert resultat.ecart == Decimal("40000.00")
 

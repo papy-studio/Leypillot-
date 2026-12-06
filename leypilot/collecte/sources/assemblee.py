@@ -42,9 +42,21 @@ URL_AMENDEMENTS = (
 URL_AMENDEMENT = "https://www.assemblee-nationale.fr/dyn/opendata/{}.json"
 
 
-def _date(valeur: str | None) -> date | None:
+def _valeur(valeur: Any) -> Any:
+    """Les exports de l'AN écrivent une valeur absente ``{"@xsi:nil": "true"}`` et non
+    ``null`` (vu le 6 décembre sur 8 728 des 20 000 premiers amendements, pour
+    ``dateSort``) : on la ramène à ``None``."""
+    if isinstance(valeur, dict) and valeur.get("@xsi:nil") == "true":
+        return None
+    return valeur
+
+
+def _date(valeur: Any) -> date | None:
+    valeur = _valeur(valeur)
+    if not isinstance(valeur, str) or not valeur:
+        return None
     try:
-        return date.fromisoformat(valeur[:10]) if valeur else None
+        return date.fromisoformat(valeur[:10])
     except ValueError:
         return None
 
@@ -56,11 +68,11 @@ def document_amendement(donnees: dict[str, Any]) -> DocumentBrut:
     corps = (amendement.get("corps") or {}).get("contenuAuteur") or {}
     vie = amendement.get("cycleDeVie") or {}
     division = (amendement.get("pointeurFragmentTexte") or {}).get("division") or {}
-    sort = vie.get("sort")
+    sort = _valeur(vie.get("sort"))
     if isinstance(sort, dict):  # certains exports donnent {"libelle": …}
         sort = sort.get("libelle") or sort.get("sortEnSeance")
-    dispositif = texte_brut(corps.get("dispositif"))
-    expose = texte_brut(corps.get("exposeSommaire"))
+    dispositif = texte_brut(_valeur(corps.get("dispositif")))
+    expose = texte_brut(_valeur(corps.get("exposeSommaire")))
     uid = amendement.get("uid", "")
     etape = etape_depuis_sort(sort)
     depot = _date(vie.get("dateDepot"))
@@ -76,8 +88,8 @@ def document_amendement(donnees: dict[str, Any]) -> DocumentBrut:
         texte=normaliser(f"{dispositif}\nExposé sommaire :\n{expose}" if expose else dispositif),
         etat={
             "sort": sort,
-            "etat": vie.get("etatDesTraitements"),
-            "date_sort": vie.get("dateSort"),
+            "etat": _valeur(vie.get("etatDesTraitements")),
+            "date_sort": _valeur(vie.get("dateSort")),
         },
         meta={
             "texte_legislatif": amendement.get("texteLegislatifRef"),
@@ -136,7 +148,9 @@ class ConnecteurAN:
 
     def recuperer(self, depuis: date) -> Iterator[Collecte]:
         """``depuis`` n'est pas utilisé : l'archive est relue en entier (voir plus haut)."""
-        with client_http(timeout=600) as client:
+        # Délai par lecture, pas pour tout le fichier : vu le 6 décembre, le serveur peut
+        # se figer au milieu des 380 Mo ; au bout de 2 minutes, ``telecharger`` reprend.
+        with client_http(timeout=120) as client:
             chemin = telecharger(
                 client, self.url, self.dossier / f"Amendements_{date.today():%Y%m%d}.json.zip"
             )

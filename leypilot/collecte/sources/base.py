@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date
@@ -97,17 +98,74 @@ def client_http(timeout: float = 120) -> httpx.Client:
     return httpx.Client(headers={"User-Agent": AGENT}, timeout=timeout, follow_redirects=True)
 
 
-def telecharger(client: httpx.Client, url: str, destination: Path) -> Path:
-    """Télécharge en flux vers ``destination`` (fichier brut conservé tel quel)."""
+ESSAIS_TELECHARGEMENT = 5
+PAUSE_ENTRE_ESSAIS = 2.0  # secondes, doublée à chaque essai
+
+
+def telecharger(
+    client: httpx.Client,
+    url: str,
+    destination: Path,
+    essais: int = ESSAIS_TELECHARGEMENT,
+    pause: float = PAUSE_ENTRE_ESSAIS,
+) -> Path:
+    """Télécharge en flux vers ``destination`` (fichier brut conservé tel quel).
+
+    Vu le 6 décembre : le serveur de la DILA coupe parfois la connexion au milieu d'une
+    archive (« Server disconnected »). On reprend alors là où on s'était arrêté (en-tête
+    Range), au plus ``essais`` fois, au lieu de perdre toute la source pour la nuit.
+
+    La reprise n'a lieu que si le fichier n'a pas changé sur le serveur entre-temps
+    (en-tête If-Range) : vu le même jour, l'AN a republié son archive pendant un
+    téléchargement, et coller la fin de la nouvelle au début de l'ancienne donnait un
+    ZIP corrompu (« Bad CRC-32 »). La taille finale est contrôlée."""
     destination.parent.mkdir(parents=True, exist_ok=True)
     partiel = destination.with_suffix(destination.suffix + ".partiel")
-    with client.stream("GET", url) as reponse:
-        reponse.raise_for_status()
-        with partiel.open("wb") as fichier:
-            for bloc in reponse.iter_bytes(1 << 20):
-                fichier.write(bloc)
+    partiel.unlink(missing_ok=True)
+    validateur: str | None = None  # ETag fort ou Last-Modified de la première réponse
+    for essai in range(1, essais + 1):
+        deja = partiel.stat().st_size if partiel.exists() else 0
+        entetes = {"Range": f"bytes={deja}-", "If-Range": validateur} if deja and validateur else {}
+        try:
+            with client.stream("GET", url, headers=entetes) as reponse:
+                reponse.raise_for_status()
+                # 206 : le serveur reprend ; 200 : il renvoie tout (fichier changé, ou
+                # reprise impossible), on repart de zéro.
+                reprise = bool(entetes) and reponse.status_code == 206
+                if not reprise:
+                    validateur = _validateur(reponse)
+                attendu = _taille_totale(reponse)
+                with partiel.open("ab" if reprise else "wb") as fichier:
+                    for bloc in reponse.iter_bytes():  # écrit au fil de l'eau
+                        fichier.write(bloc)
+            recu = partiel.stat().st_size
+            if attendu is not None and recu != attendu:
+                raise httpx.ReadError(f"fichier incomplet : {recu} octets sur {attendu}")
+            break
+        except httpx.TransportError:
+            if essai == essais:
+                raise
+            time.sleep(pause * 2 ** (essai - 1))
     partiel.replace(destination)
     return destination
+
+
+def _validateur(reponse: httpx.Response) -> str | None:
+    etag = reponse.headers.get("etag")
+    if etag and not etag.startswith("W/"):  # If-Range n'accepte pas un ETag faible
+        return etag
+    return reponse.headers.get("last-modified")
+
+
+def _taille_totale(reponse: httpx.Response) -> int | None:
+    """Taille du fichier entier annoncée par le serveur (None si inconnue ou compressée)."""
+    if "content-encoding" in reponse.headers:
+        return None
+    plage = reponse.headers.get("content-range", "")
+    if reponse.status_code == 206 and "/" in plage and not plage.endswith("/*"):
+        return int(plage.rsplit("/", 1)[1])
+    longueur = reponse.headers.get("content-length")
+    return int(longueur) if reponse.status_code == 200 and longueur else None
 
 
 # Sort d'un amendement (AN et Sénat) -> étape transmise au lot 2. Tout amendement qui ne

@@ -32,7 +32,7 @@ def preparer(base) -> tuple[Client, AlerteOrm]:
         niveau="urgent",
         score=Decimal("72"),
         statut_mesure="votee",
-        aide_exposee_eur=Decimal("120000"),
+        aide_exposee_eur=Decimal("80000"),
         ecart_eur=Decimal("40000"),
         nb_clients=1,
         clients_concernes=[
@@ -43,7 +43,7 @@ def preparer(base) -> tuple[Client, AlerteOrm]:
             }
         ],
         jours_restants=(date(aujourd_hui.year + 1, 1, 1) - aujourd_hui).days,
-        titre="CII · taux : 30 % → 20 % (votée)",
+        titre="CII · taux : 20 % → 10 % (votée)",
         detail_score={},
     )
     base.add_all(
@@ -94,7 +94,7 @@ def test_portefeuille_du_consultant(client, entetes, base):
     )
     [mesure] = donnees["measures"]
     assert (mesure["title"], mesure["stage"], mesure["validated"]) == (
-        "Taux du CII : 30 % → 20 %",
+        "Taux du CII : 20 % → 10 %",
         "votee",
         True,
     )
@@ -115,8 +115,8 @@ def test_fiche_du_client_b_avec_trace_et_actions(client, entetes, base):
 
     [impact] = fiche["impacts"]
     assert (impact["aideActuelle"], impact["aideReforme"], impact["ecart"]) == (
-        120000.0,
         80000.0,
+        40000.0,
         40000.0,
     )
     assert [e["libelle"] for e in impact["traceReforme"]][-1] == "Crédit d'impôt innovation"

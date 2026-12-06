@@ -89,7 +89,11 @@ def sql_expositions() -> str:
                c.{c["id"]}            AS client_id,
                c.{c["raison_sociale"]} AS raison_sociale,
                coalesce(i.{i["aide_exposee"]}, 0) AS aide_exposee_eur,
-               i.{i["ecart"]}         AS ecart_eur,
+               -- Montant en jeu seulement pour un chiffrage « ok » : un chiffrage « à
+               -- vérifier » (ancienne valeur différente de la loi) peut viser un autre
+               -- paramètre (vu le 6 décembre : « le taux 43 % → 40 % » du forfait de
+               -- fonctionnement, lu comme le taux du CIR, donnait un faux gain de 2,3 M€).
+               CASE WHEN i.{i["statut_chiffrage"]} = 'ok' THEN i.{i["ecart"]} END AS ecart_eur,
                NOT coalesce(i.{i["profil_incomplet"]}, false) AS profil_complet
         FROM {TABLE_IMPACT} i
         JOIN {TABLE_CLIENT} c ON c.{c["id"]} = i.{i["client_id"]}

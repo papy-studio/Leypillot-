@@ -33,6 +33,7 @@ def test_les_documents_de_demo_sont_dates_par_rapport_a_aujourd_hui():
 
 
 def test_le_client_b_perd_40_000_euros(session):
+    """Taux du CII en vigueur (20 %, lu dans la loi) ramené à 10 % : 80 000 € → 40 000 €."""
     bilan = _nuit(session)
 
     assert bilan.erreurs == [] and bilan.ecartees == []
@@ -41,7 +42,7 @@ def test_le_client_b_perd_40_000_euros(session):
     assert mesure.date_entree_vigueur == date(2027, 1, 1)
     client_b = session.scalar(select(Client).where(Client.code == "CLI-B"))
     impact = session.scalar(select(Impact).where(Impact.client_id == client_b.id))
-    assert (impact.aide_exposee, impact.ecart) == (Decimal("120000.00"), Decimal("40000.00"))
+    assert (impact.aide_exposee, impact.ecart) == (Decimal("80000.00"), Decimal("40000.00"))
     assert impact.statut_chiffrage == "ok"
     assert bilan.mesures == 1 and bilan.impacts >= 1
 

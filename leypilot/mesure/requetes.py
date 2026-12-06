@@ -142,14 +142,22 @@ class NonChiffrable(ValueError):
 
 
 _NOMBRE = re.compile(r"-?\d+(?:[.,]\d+)?")
+_MOIS = re.compile(
+    r"\b(?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|"
+    r"décembre)\b",
+    re.IGNORECASE,
+)
 
 
 def valeur_numerique(texte: str | None) -> Decimal | None:
-    """« 30 % » → 0.30 ; « 400 000 € » → 400000 ; ``None`` si aucun nombre n'est lisible.
+    """« 30 % » → 0.30 ; « 400 000 € » → 400000 ; « 100 millions d'euros » → 100000000 ;
+    ``None`` si aucun nombre n'est lisible ou si le texte est une date.
 
     Les espaces (y compris insécables) séparent les milliers ; la virgule est décimale.
     """
     if not texte:
+        return None
+    if _MOIS.search(texte):  # « 31 décembre 2025 » est une date, pas un montant
         return None
     compact = re.sub(r"[\s  ]", "", texte)
     trouve = _NOMBRE.search(compact)
@@ -161,6 +169,10 @@ def valeur_numerique(texte: str | None) -> Decimal | None:
         return None
     if "%" in compact:
         nombre = nombre / 100
+    elif re.search(r"milliards?", texte, re.IGNORECASE):
+        nombre = nombre * 1_000_000_000
+    elif re.search(r"millions?", texte, re.IGNORECASE):  # vu dans les amendements réels
+        nombre = nombre * 1_000_000
     return nombre.normalize()
 
 
