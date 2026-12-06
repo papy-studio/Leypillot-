@@ -128,7 +128,7 @@ export function Avatar({ initials, tone = 'amber', size = 36 }: { initials: stri
 }
 
 export function BarList({ items, unit = '' }: { items: { label: string; value: number; display?: string }[]; unit?: string }) {
-  const max = Math.max(...items.map((i) => i.value))
+  const max = Math.max(1, ...items.map((i) => i.value))
   return (
     <ul className="barlist">
       {items.map((i) => (

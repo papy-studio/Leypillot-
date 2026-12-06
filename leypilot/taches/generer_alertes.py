@@ -1,8 +1,9 @@
 """Tâche planifiée du lot 4 : mesures (lot 2) + impacts (lot 3) -> alertes -> notifications.
 
 Lit la table ``mesure`` et la table ``impact`` ; n'écrit que dans ``alerte``.
-Déclencheur : après le chiffrage de P3 (horaire tenu par P5 dans le planificateur).
-Connexion : variable LEYPILOT_DATABASE_URL, rôle ``leypilot_batch`` (BYPASSRLS).
+Déclencheur : après le chiffrage de P3, dans la chaîne de nuit du planificateur (P5).
+Connexion : celle de l'application (``DATABASE_URL``). En ligne de commande,
+``LEYPILOT_DATABASE_URL`` permet d'utiliser le rôle ``leypilot_batch`` (BYPASSRLS).
 
     python -m leypilot.taches.generer_alertes generer [--date AAAA-MM-JJ]
     python -m leypilot.taches.generer_alertes relancer
@@ -17,34 +18,29 @@ import argparse
 import logging
 import os
 import sys
+from collections.abc import Callable
 from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session, sessionmaker
 
 from leypilot.alertes import depot, notifier
+from leypilot.alertes.actions import proposer_actions
 from leypilot.alertes.generateur import generer_alertes
 from leypilot.alertes.suivi import AlerteSuivie, alertes_a_relancer
 
 log = logging.getLogger("leypilot.alertes")
 
 
-def _engine():
-    from sqlalchemy import create_engine
-
-    url = os.environ.get("LEYPILOT_DATABASE_URL")
-    if not url:
-        raise SystemExit(
-            "LEYPILOT_DATABASE_URL non défini "
-            "(ex. postgresql+psycopg://leypilot_batch@localhost/leypilot)"
-        )
-    return create_engine(url)
+SessionFactory = Callable[[], Session]
 
 
-def cmd_generer(a: argparse.Namespace) -> int:
-    from sqlalchemy.orm import Session
+def generer(session_factory: SessionFactory, aujourd_hui: date) -> tuple[int, int]:
+    """Mesures + impacts -> alertes, puis notifications urgentes.
 
-    aujourd_hui = date.fromisoformat(a.date) if a.date else date.today()
-    engine = _engine()
-
-    with Session(engine) as session, session.begin():
+    Retourne (alertes enregistrées, notifications en échec)."""
+    with session_factory() as session, session.begin():
         res = generer_alertes(
             depot.lire_mesures(session),
             depot.lire_expositions(session),
@@ -54,24 +50,27 @@ def cmd_generer(a: argparse.Namespace) -> int:
             nouvelles_deja_creees_aujourdhui=depot.compter_nouvelles_du_jour(session, aujourd_hui),
         )
         ids = depot.enregistrer_alertes(session, res.alertes)
-    log.info("%d alerte(s) enregistrée(s), %d écartée(s)", len(ids), len(res.ecartees))
+        actions = proposer_actions(session, ids, aujourd_hui)  # G4
+    log.info(
+        "%d alerte(s) enregistrée(s), %d écartée(s), %d action(s) proposée(s)",
+        len(ids),
+        len(res.ecartees),
+        len(actions),
+    )
     for e in res.ecartees:
         log.debug("écartée : %s", e)
 
     elements = [notifier.vers_element(i, al) for i, al in zip(ids, res.alertes, strict=True)]
-    with Session(engine) as session:
+    with session_factory() as session:
         envoyees, echecs = notifier.envoyer_alertes_urgentes(session, elements)
         session.commit()
     log.info("%d notification(s) urgente(s) envoyée(s), %d échec(s)", envoyees, echecs)
-    return 1 if echecs else 0
+    return len(ids), echecs
 
 
-def cmd_relancer(a: argparse.Namespace) -> int:
-    from sqlalchemy import text
-    from sqlalchemy.orm import Session
-
-    engine = _engine()
-    with Session(engine) as session, session.begin():
+def relancer(session_factory: SessionFactory) -> tuple[int, int]:
+    """Relance des alertes urgentes non lues. Retourne (relancées, notifications en échec)."""
+    with session_factory() as session, session.begin():
         rows = session.execute(
             text("""
             SELECT id, consultant_id, niveau, version, mis_a_jour_le, nb_relances,
@@ -91,10 +90,43 @@ def cmd_relancer(a: argparse.Namespace) -> int:
         elements = depot.lire_alertes_par_ids(session, ids)
     log.info("%d alerte(s) urgente(s) à relancer", len(ids))
 
-    with Session(engine) as session:
+    with session_factory() as session:
         envoyees, echecs = notifier.envoyer_alertes_urgentes(session, elements)
         session.commit()
     log.info("%d relance(s) envoyée(s), %d échec(s)", envoyees, echecs)
+    return len(ids), echecs
+
+
+def executer_alertes(
+    session_factory: SessionFactory, fuseau_horaire: str = "Europe/Paris"
+) -> tuple[int, int]:
+    """Point d'entrée planifié, après le chiffrage du lot 3 : génération puis relances.
+
+    Retourne (alertes enregistrées, alertes relancées)."""
+    aujourd_hui = datetime.now(ZoneInfo(fuseau_horaire)).date()
+    creees, _ = generer(session_factory, aujourd_hui)
+    relancees, _ = relancer(session_factory)
+    return creees, relancees
+
+
+def _fabrique() -> SessionFactory:
+    """Le rôle batch (BYPASSRLS) si LEYPILOT_DATABASE_URL est défini, sinon DATABASE_URL."""
+    url = os.environ.get("LEYPILOT_DATABASE_URL")
+    if not url:
+        from leypilot.commun.database import SessionLocal
+
+        return SessionLocal
+    return sessionmaker(create_engine(url))
+
+
+def cmd_generer(a: argparse.Namespace) -> int:
+    aujourd_hui = date.fromisoformat(a.date) if a.date else date.today()
+    _, echecs = generer(_fabrique(), aujourd_hui)
+    return 1 if echecs else 0
+
+
+def cmd_relancer(a: argparse.Namespace) -> int:
+    _, echecs = relancer(_fabrique())
     return 1 if echecs else 0
 
 

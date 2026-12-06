@@ -52,12 +52,15 @@ def test_bug1_mesure_sur_le_plafond():
         nouvelle_valeur=300000,
     )
     resultat = simuler(mesure=mesure)
-    assert resultat.aide_reforme == Decimal("90000.00")
-    assert resultat.ecart == Decimal("30000.00")
+    # Taux en vigueur en 2025 : 20 % (400 000 € → 80 000 €, 300 000 € → 60 000 €).
+    assert resultat.aide_reforme == Decimal("60000.00")
+    assert resultat.ecart == Decimal("20000.00")
 
 
 def test_parametre_inconnu():
-    resultat = simuler(mesure=variante(parametre="taux du CII"))
+    # Nom inconnu du YAML et ancienne valeur qu'aucun paramètre n'a : on ne devine pas.
+    # (Avec 30 %, « taux du CII » serait reconnu comme le taux : voir test_calcul_cir_jei.)
+    resultat = simuler(mesure=variante(parametre="taux du CII", ancienne_valeur="0.42"))
     assert resultat.statut == "impossible"
     assert resultat.motif is not None
     assert "Paramètre inconnu" in resultat.motif
@@ -77,7 +80,7 @@ def test_bug3_grande_entreprise_non_concernee():
 
 def test_bug4_regle_deja_validee_dans_le_yaml(monkeypatch):
     regles = charger("CII")
-    regles["taux"]["valeurs"]["2026-01-01"] = 0.20  # un consultant a validé la mesure
+    regles["taux"]["valeurs"]["2025-01-01"] = 0.20  # la mesure est déjà dans le YAML
     monkeypatch.setattr(moteur, "charger", lambda dispositif: regles)
     resultat = simuler()
     assert resultat.ecart == Decimal("40000.00")
@@ -94,7 +97,7 @@ def test_meme_calcul_meme_empreinte():
 
 
 def test_bug6_date_effet_en_cours_d_exercice():
-    resultat = simuler(mesure=variante(date_effet="2026-07-01"))
+    resultat = simuler(mesure=variante(date_effet="2025-07-01"))
     assert resultat.statut == "en_attente"
     assert resultat.ecart is None
 
@@ -112,13 +115,13 @@ def test_profil_incomplet():
 
 
 def test_avant_la_date_effet_pas_d_ecart():
-    assert simuler(exercice=2025).ecart == 0
+    assert simuler(exercice=2024).ecart == 0
 
 
 def test_deux_clients_identiques_ont_des_empreintes_differentes():
     entrees = CLIENT["entrees"]
-    premier = simuler_mesure(101, entrees, MESURE, 2026)
-    second = simuler_mesure(202, entrees, MESURE, 2026)
+    premier = simuler_mesure(101, entrees, MESURE, 2025)
+    second = simuler_mesure(202, entrees, MESURE, 2025)
     assert premier.empreinte != second.empreinte
 
 

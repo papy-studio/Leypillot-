@@ -71,6 +71,7 @@ class ResultatTraitement:
     date_vigueur: DateVigueur | None = None
     en_attente_id: int | None = None
     erreurs: list[str] = field(default_factory=list)
+    ignore: str | None = None  # changement sans suite, pour une raison normale
 
 
 class RattachementIntrouvable(LookupError):
@@ -220,6 +221,13 @@ class SuiviMesures:
     # --- A3 : statuts ---------------------------------------------------------------
 
     def _creer_mesure(self, changement: Changement, resultat: ResultatTraitement) -> Mesure | None:
+        if changement.evenement in EVENEMENTS_ABANDON:
+            # Vu le 6 décembre sur le PLF 2027 au Sénat : la plupart des amendements
+            # arrivent déjà rejetés, retirés ou tombés. Aucune mesure n'est née : ce
+            # n'est pas une erreur, il n'y a rien à suivre.
+            resultat.ignore = f"premier événement « {changement.evenement} » : rien à suivre"
+            journal.info("A3 : changement %s ignoré (%s).", changement.identifiant, resultat.ignore)
+            return None
         try:
             statut = statut_initial(changement.evenement)
         except TransitionInterdite as erreur:
@@ -429,6 +437,21 @@ class SuiviMesures:
     def _enregistrer_resume(
         self, mesure: Mesure, changement: Changement, produit: ResumeProduit
     ) -> ResumeMesure:
+        # Vu le 6 décembre sur les amendements réels : des amendements identiques
+        # (même texte, même changement, déposés par plusieurs groupes) donnent le même
+        # résumé, déjà en base, parfois dans une autre version (gabarit quand le LLM a
+        # échoué). On le réutilise : l'insérer une seconde fois annulait toute la nuit.
+        existant = self.session.scalar(
+            select(ResumeMesure).where(
+                ResumeMesure.empreinte_texte == changement.empreinte_texte(),
+                ResumeMesure.empreinte_changement == changement.empreinte_changement(),
+                ResumeMesure.version == produit.version,
+            )
+        )
+        if existant is not None:
+            if existant.mesure_id is None:
+                existant.mesure_id = mesure.id
+            return existant
         resume = ResumeMesure(
             mesure_id=mesure.id,
             changement_id=changement.identifiant,
@@ -468,12 +491,17 @@ class SuiviMesures:
                 continue
             changement = Changement.model_validate_json(version.changement_json)
             date_vigueur = self._date_connue(mesure)
-            produit = self.resumeur.resumer(changement, date_vigueur)
-            if produit.en_attente:
+            try:
+                with self.session.begin_nested():  # un échec ne perd pas toute la nuit
+                    produit = self.resumeur.resumer(changement, date_vigueur)
+                    if produit.en_attente:
+                        continue
+                    provisoire.en_attente = False
+                    self._enregistrer_resume(mesure, changement, produit)
+                    mesure.maj_le = maintenant()
+            except Exception:  # noqa: BLE001 : le résumé reste en attente, on passe au suivant
+                journal.exception("S3 : résumé de la mesure %s non refait.", mesure.id)
                 continue
-            provisoire.en_attente = False
-            self._enregistrer_resume(mesure, changement, produit)
-            mesure.maj_le = maintenant()
             refaites.append(mesure.id)
         self.session.flush()
         return refaites

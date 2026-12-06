@@ -126,3 +126,37 @@ def test_secours_llm_absent_ne_bloque_pas(fabrique):
 def test_compte_a_rebours_six_semaines():
     assert jours_restants(date(2026, 1, 1), date(2025, 11, 20)) == 42
     assert jours_restants(date(2026, 1, 1), date(2026, 1, 5)) == -4
+
+
+def test_l_expose_sommaire_ne_date_pas_la_mesure(fabrique):
+    """Vu le 6 décembre sur un amendement réel de l'AN (prolongation du CII) : le LLM
+    citait l'exposé, « l'application du CII est bornée au 31 décembre 2024 », et la mesure
+    recevait cette date comme date d'entrée en vigueur certaine."""
+    expose = "En l'état du droit, l'application du CII est bornée au 31 décembre 2024."
+    texte = (
+        "I. – Au k du II de l'article 244 quater B, l'année : « 2024 » est remplacée par "
+        f"l'année : « 2027 ».\nExposé sommaire :\n{expose}"
+    )
+    changement = fabrique(
+        texte_source=texte, passage_cite="l'année : « 2024 » est remplacée par l'année : « 2027 »"
+    )
+    llm = ServiceLLM(
+        ClientFactice({"a4_date": [f'{{"clause": "{expose}", "date": "2024-12-31"}}']})
+    )
+    assert dater(changement, service_llm=llm) is None
+
+
+def test_la_nouvelle_date_n_est_pas_une_date_d_effet(fabrique):
+    """Amendement réel : « la date : 31 décembre 2027 est remplacée par la date :
+    31 décembre 2030 ». 2030 est la nouvelle valeur, pas l'entrée en vigueur."""
+    passage = "la date : « 31 décembre 2027 » est remplacée par la date : « 31 décembre 2030 »"
+    changement = fabrique(
+        texte_source=f"Au premier alinéa du h, {passage}.",
+        passage_cite=passage,
+        ancienne_valeur="31 décembre 2027",
+        nouvelle_valeur="31 décembre 2030",
+    )
+    llm = ServiceLLM(
+        ClientFactice({"a4_date": [f'{{"clause": "{passage}", "date": "2030-12-31"}}']})
+    )
+    assert dater(changement, service_llm=llm) is None

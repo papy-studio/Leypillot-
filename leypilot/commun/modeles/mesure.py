@@ -45,8 +45,9 @@ class Mesure(Base):
     parametre: Mapped[str] = mapped_column(String(300))
     # Repris du dernier changement : le texte voté peut retenir une autre valeur
     # que l'amendement déposé. La personne 3 en tire la réforme à simuler.
-    ancienne_valeur: Mapped[str | None] = mapped_column(String(200))
-    nouvelle_valeur: Mapped[str | None] = mapped_column(String(200))
+    # Texte libre : un amendement réel peut remplacer toute une phrase (« les mots »).
+    ancienne_valeur: Mapped[str | None] = mapped_column(Text)
+    nouvelle_valeur: Mapped[str | None] = mapped_column(Text)
     conditions: Mapped[list[str]] = mapped_column(JSON, default=list)
     statut: Mapped[StatutMesure] = mapped_column(_enum(StatutMesure, "statut_mesure"), index=True)
 

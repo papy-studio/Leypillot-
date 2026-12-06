@@ -1,0 +1,44 @@
+# Conditions de la jeune entreprise innovante (JEI) · lot 3
+# Relues le 6 décembre 2026 dans toutes les versions de l'article 44 sexies-0 A du CGI
+# (fonds LEGI de la DILA, récupéré par la collecte) : python -m leypilot.calcul.loi
+# Le moteur ne recalcule pas les exonérations : il vérifie ces conditions et garde
+# l'aide déclarée par le client (voir leypilot/calcul/moteur.py, calculer_jei).
+# Seule la voie du 3° a (part des dépenses de recherche) est modélisée ; les voies b
+# (jeune entreprise universitaire) et c (entre 5 et 20 %) restent à faire avec Leyton.
+# La version en vigueur est abrogée au 1er janvier 2029 au profit d'une nouvelle
+# rédaction (LEGIARTI000053570253), qui garde les mêmes valeurs.
+
+age_maximum:
+  description: L'entreprise est créée depuis moins de ce nombre d'années (à la clôture)
+  reference: https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053543750
+  valeurs:
+    "2004-01-01": 8
+    "2022-01-01": 11  # version du 1er janvier 2022 (LEGIARTI000044988663)
+    "2023-01-01": 8   # version du 1er janvier 2023 (LEGIARTI000046868481)
+
+part_depenses_recherche:
+  description: Part minimale des charges consacrée aux dépenses de recherche (3° a)
+  reference: https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053543750
+  valeurs:
+    "2004-01-01": 0.15
+    "2025-03-01": 0.20  # version du 1er mars 2025 (LEGIARTI000051284592)
+
+seuil_effectif_pme:
+  description: Effectif à partir duquel l'entreprise n'est plus une PME (1°)
+  reference: https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053543750
+  valeurs:
+    "2004-01-01": 250
+
+seuil_ca_pme:
+  description: Chiffre d'affaires à partir duquel l'entreprise n'est plus une PME (1°, euros)
+  reference: https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053543750
+  valeurs:
+    "2004-01-01": 40000000
+    "2007-12-29": 50000000  # version du 29 décembre 2007 (LEGIARTI000018026364)
+
+seuil_bilan_pme:
+  description: Total du bilan à partir duquel l'entreprise n'est plus une PME (1°, euros)
+  reference: https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053543750
+  valeurs:
+    "2004-01-01": 27000000
+    "2007-12-29": 43000000  # version du 29 décembre 2007 (LEGIARTI000018026364)

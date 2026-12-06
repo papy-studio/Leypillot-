@@ -1,0 +1,26 @@
+# Paramètres du crédit d'impôt recherche (CIR) · lot 3
+# Relus le 6 décembre 2026 dans toutes les versions de l'article 244 quater B du CGI
+# (fonds LEGI de la DILA, récupéré par la collecte) : python -m leypilot.calcul.loi
+# Mêmes valeurs dans chaque version depuis celle du 28 décembre 2007
+# (LEGIARTI000017889830, loi de finances pour 2008), jusqu'à la version en vigueur.
+# Non repris (hypothèses à faire confirmer par Leyton) : taux majorés outre-mer (50 %),
+# forfaits de fonctionnement et plafonds de sous-traitance, qui entrent dans le calcul
+# des dépenses déclarées par le client, pas dans le taux.
+
+taux:
+  description: Taux du CIR pour la fraction des dépenses inférieure ou égale au seuil
+  reference: https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053544409
+  valeurs:
+    "2008-01-01": 0.30
+
+seuil_depenses:
+  description: Montant de dépenses de recherche au-delà duquel s'applique le taux réduit (euros)
+  reference: https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053544409
+  valeurs:
+    "2008-01-01": 100000000
+
+taux_au_dela_seuil:
+  description: Taux du CIR pour la fraction des dépenses supérieure au seuil
+  reference: https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000053544409
+  valeurs:
+    "2008-01-01": 0.05

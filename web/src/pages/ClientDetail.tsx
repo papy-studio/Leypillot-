@@ -6,6 +6,8 @@ import DecisionPanel from '../components/DecisionPanel'
 import { decisionLisible } from '../journal'
 import type { LigneJournal } from '../api'
 import { clientById, clients, euro, measureById } from '../data'
+import { useSession } from '../useSession'
+import ClientReel from './ClientReel'
 
 const ACTIONS = [
   { id: 1, title: 'Engager avant le 31 décembre les dépenses prévues début 2027', detail: 'Les dépenses engagées en 2026 restent au taux de 30 %. Gain possible : jusqu’à 12 000 €.', due: 'Avant le 31 déc.' },
@@ -15,6 +17,11 @@ const ACTIONS = [
 
 export default function ClientDetail() {
   const { id = 'nova' } = useParams()
+  const { mode } = useSession()
+  return mode === 'api' ? <ClientReel id={id} /> : <ClientDemo id={id} />
+}
+
+function ClientDemo({ id }: { id: string }) {
   const c = clients.find((x) => x.id === id) ?? clientById('nova')
   const isNova = c.id === 'nova'
   const spend = isNova ? 400000 : c.atStake * 10
