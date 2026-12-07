@@ -167,6 +167,41 @@ La commande demande le mot de passe des trois comptes de démonstration (`consul
 
 Avant le premier démarrage, renseigner dans `.env` un `JWT_SECRET` aléatoire d'au moins 32 caractères (sinon la connexion est refusée) et, pour les notifications, les clés produites par `python -m leypilot.api.push cles`.
 
+### Site source-demo : déposer un texte, voir l'alerte
+
+`source_demo/` est un petit site qui joue le rôle d'une source réglementaire. On y dépose un texte de loi fictif (.txt, .md, .docx, .pdf ou .html) ; Leypilot le lit, comme un texte de l'Assemblée ou du Journal officiel, et la chaîne lots 2 → 4 s'enchaîne : mesure, chiffrage pour chaque client, alertes et actions.
+
+```bash
+uvicorn source_demo.app:app --port 8100                       # le site, ouvrir http://localhost:8100
+SOURCE_DEMO_URL=http://localhost:8100 uvicorn leypilot.api.main:app --port 8000
+```
+
+Avec Docker : `docker compose --profile demo up` et `SOURCE_DEMO_URL=http://source-demo:8100` dans `.env`.
+
+Fonctionnement :
+
+- l'API relit `flux.json` toutes les `SOURCE_DEMO_INTERVALLE` secondes (5 par défaut) avec un en-tête `If-None-Match` : tant que rien n'est déposé, le site répond 304 et rien n'est fait. Un dépôt est lu en quelques secondes ;
+- le flux n'est marqué comme lu qu'après l'enregistrement en base : un texte n'est jamais perdu. Après un échec, le flux est relu une minute plus tard ;
+- au démarrage de l'API, la chaîne tourne une fois pour rattraper ce qu'un arrêt aurait interrompu ;
+- un site injoignable est noté une seule fois dans la supervision (« source-demo (fictif) »), puis à nouveau quand il revient ;
+- un document déposé deux fois (même numéro d'amendement) devient une nouvelle version : c'est ainsi qu'un amendement passe de « déposé » à « adopté ».
+
+Un texte peut commencer par des lignes `Clé : valeur`, toutes facultatives : `Type` (amendement, texte adopté, loi, projet de loi), `Numéro`, `Sort` (adopté, rejeté…), `Date`, `Dossier`, `Titre`. Sans en-tête, le type est deviné à partir des premières lignes. Six exemples sont fournis dans `source_demo/exemples/`, à déposer dans l'ordre : l'amendement CII déposé (20 % → 10 %), le même adopté, le texte adopté, la loi publiée au JO, puis un amendement CIR (30 % → 25 %) et un amendement JEI (part de recherche 20 % → 25 %). Tous ces textes sont fictifs.
+
+### Ajouter un client et tester son éligibilité
+
+Dans « Clients », le bouton « Ajouter un client » ouvre un formulaire : effectif, chiffre d'affaires, bilan, date de création, dépenses de recherche et d'innovation, charges déductibles, régime d'imposition, détention du capital. « Tester l'éligibilité » donne, pour le CIR, le CII et la JEI, un statut (éligible, non éligible, à vérifier), chaque condition avec l'article qui la fonde et, pour le CIR et le CII, une estimation calculée par le moteur. « Ajouter au portefeuille » enregistre le client, ses déclarations pour les dispositifs qui ne sont pas exclus, puis chiffre pour lui les mesures déjà suivies.
+
+Conditions vérifiées (CGI en vigueur) :
+
+| Dispositif | Conditions |
+|---|---|
+| CIR (art. 244 quater B, I et II a à i) | entreprise industrielle, commerciale ou agricole imposée d'après son bénéfice réel ; dépenses de recherche. 30 % jusqu'à 100 M€, 5 % au-delà |
+| CII (art. 244 quater B, II k) | PME au sens de l'annexe I du règlement (UE) n° 651/2014 ; même régime fiscal ; dépenses d'innovation exposées jusqu'au 31 décembre 2027. 20 %, plafond 400 000 € par an |
+| JEI (art. 44 sexies-0 A) | 1° PME (moins de 250 personnes, et CA inférieur à 50 M€ ou bilan inférieur à 43 M€) ; 2° moins de 8 ans ; 3° recherche au moins 20 % des charges (voie a), ou entreprise universitaire (voie b), ou entre 5 et 20 % avec des indicateurs de performance fixés par décret (voie c) ; 4° capital détenu à 50 % au moins par des personnes physiques ou assimilées ; 5° création nouvelle |
+
+C'est un premier tri : la nature des travaux, les voies b et c de la JEI, les taux outre-mer et Corse et le montant des exonérations JEI restent à confirmer par le consultant (rubrique « À confirmer avec le client » de chaque carte).
+
 ### Paramètres légaux (CIR, CII, JEI)
 
 Le moteur lit ses taux, plafonds et conditions dans `openfisca_leypilot/parametres/` (`cir.yaml`, `cii.yaml`, `jei.yaml`), une valeur par date d'effet, chacune avec son lien Légifrance. Ces valeurs ont été relues dans toutes les versions des articles 244 quater B et 44 sexies-0 A du CGI (fonds LEGI de la DILA, celui que la collecte récupère chaque nuit). Chaque nuit, le chiffrage compare le YAML à la dernière version collectée et signale tout écart dans son bilan ; pour le vérifier à la main :

@@ -7,6 +7,7 @@ import Mesures from './pages/Mesures'
 import MesureDetail from './pages/MesureDetail'
 import Clients from './pages/Clients'
 import ClientDetail from './pages/ClientDetail'
+import NouveauClient from './pages/NouveauClient'
 import Alertes from './pages/Alertes'
 import Historique from './pages/Historique'
 import Parametres from './pages/Parametres'
@@ -35,6 +36,7 @@ export default function App() {
             <Route path="/mesures" element={<Mesures />} />
             <Route path="/mesures/:id" element={<MesureDetail />} />
             <Route path="/clients" element={<Clients />} />
+            <Route path="/clients/nouveau" element={<NouveauClient />} />
             <Route path="/clients/:id" element={<ClientDetail />} />
             <Route path="/alertes" element={<Alertes />} />
             <Route path="/historique" element={<Historique />} />

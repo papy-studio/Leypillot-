@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Avatar, BarList, Card, GaugeCard, Kpi, MoreLink, PageHeader, Pill, PriorityPill, SearchField, Select } from '../components/ui'
+import { Avatar, BarList, Button, Card, GaugeCard, Kpi, MoreLink, PageHeader, Pill, PriorityPill, SearchField, Select } from '../components/ui'
 import { euro, type Dispositif } from '../data'
 import { usePortefeuille } from '../portefeuille'
 
@@ -38,6 +38,11 @@ export default function Clients() {
         intro={`${reel ? clients.length : 24} clients suivis. Une alerte devient urgente au-delà de ${euro(thresholds.amount)} ou à moins de ${thresholds.weeks} semaines de l’échéance.`}
       >
         <SearchField placeholder="Rechercher un client" value={q} onChange={setQ} />
+        {reel && (
+          <Button icon="plus" to="/clients/nouveau">
+            Ajouter un client
+          </Button>
+        )}
       </PageHeader>
 
       {erreur && (

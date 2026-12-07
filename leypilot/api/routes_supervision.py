@@ -50,7 +50,12 @@ def etats_sources(session: Session, maintenant: datetime) -> list[EtatSource]:
             select(ExecutionCollecte).join(derniers, ExecutionCollecte.id == derniers.c.id)
         )
     }
-    return [_etat(source, executions.get(source), maintenant) for source in Source]
+    # source-demo n'apparaît que si elle a déjà été lue (démonstration seulement).
+    return [
+        _etat(source, executions.get(source), maintenant)
+        for source in Source
+        if source != Source.DEMO or source in executions
+    ]
 
 
 def _etat(source: Source, execution: ExecutionCollecte | None, maintenant: datetime) -> EtatSource:

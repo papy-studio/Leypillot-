@@ -23,6 +23,7 @@ dependencies = [
     "pyjwt>=2.8",
     "pywebpush>=2.0",
     "pyyaml>=6.0",
+    "pypdf>=5",  # source-demo : lecture des PDF déposés
 ]
 
 [project.optional-dependencies]

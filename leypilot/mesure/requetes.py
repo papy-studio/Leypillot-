@@ -123,18 +123,13 @@ def mesures_modifiees_depuis(
 
 def mesures_publiees_depuis(session: Session, depuis: datetime) -> list[Mesure]:
     """Mesures passées au statut « publiée » depuis ``depuis`` (déclencheur de M3)."""
-    return list(
-        session.scalars(
-            select(Mesure)
-            .join(TransitionMesure, TransitionMesure.mesure_id == Mesure.id)
-            .where(
-                TransitionMesure.vers_statut == StatutMesure.PUBLIEE,
-                TransitionMesure.cree_le >= depuis,
-            )
-            .distinct()
-            .order_by(Mesure.id)
-        )
+    # Sous-requête plutôt que DISTINCT : PostgreSQL refuse un DISTINCT sur une ligne qui
+    # contient des colonnes json (conditions, numeros_amendement).
+    publiees = select(TransitionMesure.mesure_id).where(
+        TransitionMesure.vers_statut == StatutMesure.PUBLIEE,
+        TransitionMesure.cree_le >= depuis,
     )
+    return list(session.scalars(select(Mesure).where(Mesure.id.in_(publiees)).order_by(Mesure.id)))
 
 
 class NonChiffrable(ValueError):

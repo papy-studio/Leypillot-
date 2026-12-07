@@ -26,6 +26,7 @@ class Source(StrEnum):
     AN = "AN"  # Assemblée nationale
     SENAT = "SENAT"
     BOFIP = "BOFIP"
+    DEMO = "DEMO"  # source-demo : site de démonstration où l'équipe dépose ses textes
 
 
 class TypeTexte(StrEnum):

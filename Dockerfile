@@ -17,6 +17,8 @@ COPY alembic.ini ./alembic.ini
 COPY migrations ./migrations
 # Clients fictifs et documents du fil rouge, lus par « python -m leypilot.taches.demo ».
 COPY donnees_exemple ./donnees_exemple
+# Site source-demo (textes fictifs déposés pendant la démonstration), service à part.
+COPY source_demo ./source_demo
 # Installation en mode éditable : le code lit donnees_exemple/ à côté de leypilot/.
 RUN pip install --no-cache-dir -e .
 COPY --from=web /web/dist ./web/dist
