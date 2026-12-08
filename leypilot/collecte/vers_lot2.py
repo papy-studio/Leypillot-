@@ -31,6 +31,7 @@ SOURCES_LOT2 = {
     Source.AN: "assemblee",
     Source.SENAT: "senat",
     Source.BOFIP: "bofip",
+    Source.DEMO: "source-demo",
 }
 # Types que le lot 2 sait traiter aujourd'hui (``entree.TypeTexte``).
 TYPES_LOT2 = {t.value for t in TypeTexte} - {TypeTexte.VERSION_CONSOLIDEE.value}

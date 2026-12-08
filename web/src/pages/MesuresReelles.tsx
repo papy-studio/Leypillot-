@@ -1,10 +1,11 @@
-// Mesures réelles, lues dans la base via l'API (tables du lot 2). Le chiffrage (lot 3) et les
-// clients touchés (lot 4) s'ajouteront quand ces lots seront branchés.
+// Mesures réelles, lues dans la base via l'API (tables du lot 2). Le montant en jeu et le nombre
+// de clients touchés viennent du portefeuille du consultant (chiffrage du lot 3).
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Card, LawTrack, PageHeader, Pill } from '../components/ui'
 import { api, ErreurApi, type MesureApi, type MesureApiDetail } from '../api'
-import { DISPOSITIF_LABEL, type Dispositif, type Stage } from '../data'
+import { DISPOSITIF_LABEL, euro, type Dispositif, type Stage } from '../data'
+import { usePortefeuille } from '../portefeuille'
 
 const EVENEMENT: Record<string, string> = {
   depot: 'Dépôt',
@@ -18,7 +19,9 @@ const EVENEMENT: Record<string, string> = {
 }
 
 const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : null)
-const titre = (m: MesureApi) => `${m.parametre[0]!.toUpperCase()}${m.parametre.slice(1)} — article ${m.article_vise}`
+// L'article visé arrive parfois déjà préfixé (« article 244 quater B du CGI ») : ne pas le doubler.
+const article = (a: string) => (/^article\b/i.test(a) ? a : `article ${a}`)
+const titre = (m: MesureApi) => `${m.parametre[0]!.toUpperCase()}${m.parametre.slice(1)} — ${article(m.article_vise)}`
 const libelleDispositif = (d: string) => DISPOSITIF_LABEL[d as Dispositif] ?? d
 
 function Parcours({ m }: { m: MesureApi }) {
@@ -33,6 +36,26 @@ function Application({ m }: { m: MesureApi }) {
       S’applique le {date(m.date_entree_vigueur)}
       {m.nature_date === 'estimee' ? ' (estimée, à confirmer)' : ''}
     </span>
+  )
+}
+
+function Chiffrage({ m }: { m: MesureApi }) {
+  const { measureById, chargement } = usePortefeuille()
+  if (m.a_revoir || m.resume?.a_verifier)
+    return (
+      <Pill tone="amber" icon="info">
+        À vérifier
+      </Pill>
+    )
+  if (chargement) return null
+  const suivie = measureById(String(m.id))
+  if (!suivie) return <Pill tone="quiet">Aucun de vos clients</Pill>
+  if (suivie.impact === null) return <Pill tone="quiet">Chiffrage à venir</Pill>
+  const n = suivie.clients
+  return (
+    <Pill tone={suivie.impact < 0 ? 'urgent' : 'quiet'}>
+      {euro(suivie.impact, true)} · {n} client{n > 1 ? 's' : ''}
+    </Pill>
   )
 }
 
@@ -61,13 +84,7 @@ export function ListeMesuresReelles() {
         <Card as="article" key={m.id} className="measure-card">
           <div className="mc-top">
             <Pill tone="quiet">{libelleDispositif(m.dispositif)}</Pill>
-            {m.a_revoir || m.resume?.a_verifier ? (
-              <Pill tone="amber" icon="info">
-                À vérifier
-              </Pill>
-            ) : (
-              <Pill tone="quiet">Chiffrage à venir</Pill>
-            )}
+            <Chiffrage m={m} />
           </div>
           <h2 className="mc-title">
             <Link to={`/mesures/${m.id}`}>{titre(m)}</Link>

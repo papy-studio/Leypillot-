@@ -23,11 +23,7 @@ export default function Sidebar() {
     <aside className={`sidebar ${open ? 'is-open' : ''}`}>
       <div className="brand-row">
         <NavLink to="/" className="brand" aria-label="Leypilot, tableau de bord">
-          <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
-            <circle cx="14" cy="18" r="11" fill="var(--orange)" />
-            <ellipse cx="23.5" cy="7" rx="6" ry="3.6" fill="var(--amber)" transform="rotate(-24 23.5 7)" />
-          </svg>
-          Leypilot
+          <img className="brand-logo" src="/logo-leyton.png" alt="Leyton" width="122" height="28" />
         </NavLink>
         <button type="button" className="menu-btn" aria-expanded={open} aria-label="Menu" onClick={() => setOpen(!open)}>
           <Icon name="menu" />

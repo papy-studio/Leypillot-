@@ -12,6 +12,12 @@ class Reglages(BaseSettings):
     collecte_budget_examen: bool = False
     senat_cibles: str = ""
 
+    # source-demo (démonstration) : adresse du site où l'équipe dépose des textes fictifs.
+    # Vide = pas de surveillance. Sinon Leypilot relit le flux toutes les
+    # SOURCE_DEMO_INTERVALLE secondes et lance la chaîne lots 2 → 4 à chaque nouveauté.
+    source_demo_url: str = ""
+    source_demo_intervalle: int = 5
+
     # Couche LLM (P2). Fournisseur vide = pas de LLM : le lot 2 utilise ses gabarits.
     llm_fournisseur: str = ""
     llm_modele: str = ""

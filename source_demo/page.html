@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>source-demo · textes fictifs</title>
+<style>
+  :root { --ink:#16324a; --line:#d9d6cc; --muted:#6b6f76; --bg:#f7f5ef; --accent:#c98a1b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+         background:var(--bg); color:var(--ink); }
+  main { max-width: 760px; margin: 40px auto; padding: 0 20px; }
+  .bandeau { background:#fff3d6; border:1px solid #efd08f; color:#6b4a00; padding:8px 12px;
+             border-radius:10px; font-size:14px; }
+  h1 { font-size: 28px; margin: 18px 0 4px; }
+  p.sous { color: var(--muted); margin: 0 0 22px; }
+  #zone { display:block; border:2px dashed var(--line); border-radius:16px; background:#fff;
+          padding:42px 20px; text-align:center; cursor:pointer; transition: border-color .15s; }
+  #zone.survol { border-color: var(--accent); background:#fffaf0; }
+  #zone strong { font-size:18px; }
+  #zone span { display:block; color:var(--muted); margin-top:6px; font-size:14px; }
+  #fichier { display:none; }
+  #message { min-height: 22px; margin: 12px 0 0; font-weight:600; }
+  .ok { color:#1f7a3a; } .erreur { color:#b3261e; }
+  h2 { font-size:17px; margin: 30px 0 8px; }
+  table { width:100%; border-collapse: collapse; background:#fff; border-radius:12px; overflow:hidden; }
+  th, td { text-align:left; padding:9px 12px; border-bottom:1px solid #eeebe3; font-size:14px; }
+  th { color: var(--muted); font-weight:600; background:#fbfaf6; }
+  td.vide { color: var(--muted); text-align:center; }
+  details { margin-top: 26px; color: var(--muted); font-size:14px; }
+  details li { margin: 3px 0; }
+  a { color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <div class="bandeau">Site de démonstration. Les textes publiés ici sont <strong>fictifs</strong> : ce ne sont pas des textes officiels.</div>
+  <h1>source-demo</h1>
+  <p class="sous">Déposez un texte de loi : Leypilot le lit en quelques secondes, comme une source réglementaire.</p>
+
+  <label id="zone" for="fichier">
+    <strong>Déposer un document</strong>
+    <span>Glisser un fichier ici, ou cliquer pour le choisir (.txt, .md, .pdf, .docx, .html)</span>
+  </label>
+  <input id="fichier" type="file" multiple accept=".txt,.md,.pdf,.docx,.html,.htm">
+  <p id="message" role="status"></p>
+
+  <h2>Documents publiés</h2>
+  <table>
+    <thead><tr><th>N°</th><th>Document</th><th>Publié le</th></tr></thead>
+    <tbody id="liste"><tr><td class="vide" colspan="3">Chargement…</td></tr></tbody>
+  </table>
+
+  <details>
+    <summary>Textes d'exemple et format</summary>
+    <p>En tête du fichier, un en-tête facultatif précise sa nature (sinon Leypilot la devine) :</p>
+    <pre>Type : amendement        (amendement, projet de loi, texte adopté, loi, décret)
+Numéro : I-2001
+Sort : adopté            (amendements : adopté, rejeté, retiré)
+Dossier : PLF 2027</pre>
+    <p>Le changement doit être écrit comme dans un vrai texte, par exemple : « le taux : « 20 % » est remplacé par le taux : « 10 % » » à un article du code général des impôts.</p>
+    <ul>{{EXEMPLES}}</ul>
+  </details>
+</main>
+<script>
+const zone = document.getElementById('zone');
+const champ = document.getElementById('fichier');
+const message = document.getElementById('message');
+const liste = document.getElementById('liste');
+
+function afficher(texte, classe) { message.textContent = texte; message.className = classe || ''; }
+
+async function rafraichir() {
+  const reponse = await fetch('flux.json', { cache: 'no-store' });
+  const { documents } = await reponse.json();
+  liste.innerHTML = '';
+  if (!documents.length) {
+    liste.innerHTML = '<tr><td class="vide" colspan="3">Aucun document publié.</td></tr>';
+    return;
+  }
+  for (const d of [...documents].reverse()) {
+    const ligne = document.createElement('tr');
+    const lien = document.createElement('a');
+    lien.href = d.url; lien.textContent = d.nom;
+    const cellules = [d.id, lien, new Date(d.publie_le).toLocaleString('fr-FR')];
+    for (const c of cellules) {
+      const td = document.createElement('td');
+      if (c instanceof Node) td.appendChild(c); else td.textContent = c;
+      ligne.appendChild(td);
+    }
+    liste.appendChild(ligne);
+  }
+}
+
+async function deposer(fichiers) {
+  for (const f of fichiers) {
+    afficher('Dépôt de « ' + f.name + ' »…');
+    const reponse = await fetch('depot/' + encodeURIComponent(f.name), { method: 'PUT', body: f });
+    if (!reponse.ok) {
+      let detail = 'erreur ' + reponse.status;
+      try { detail = (await reponse.json()).detail; } catch (e) {}
+      afficher('« ' + f.name + ' » refusé : ' + detail, 'erreur');
+      return;
+    }
+    afficher('« ' + f.name + ' » publié. Leypilot va le lire dans quelques secondes.', 'ok');
+  }
+  champ.value = '';
+  rafraichir();
+}
+
+champ.addEventListener('change', () => deposer(champ.files));
+zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('survol'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('survol'));
+zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('survol'); deposer(e.dataTransfer.files); });
+rafraichir();
+</script>
+</body>
+</html>

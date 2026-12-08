@@ -159,10 +159,52 @@ export interface ActionApi {
   aTraiter: boolean
 }
 
+export interface ConditionApi {
+  libelle: string
+  etat: 'oui' | 'non' | 'inconnu'
+  detail: string
+  reference: string
+}
+
+export interface EligibiliteApi {
+  dispositif: 'CIR' | 'CII' | 'JEI'
+  nom: string
+  statut: 'eligible' | 'non_eligible' | 'a_verifier'
+  conditions: ConditionApi[]
+  a_confirmer: string[]
+  estimation: number | null
+  estimation_libelle: string | null
+  voie: string | null
+}
+
+// Profil saisi par le consultant (bouton « Ajouter un client ») ; null = non renseigné.
+export interface ProfilSaisi {
+  effectif: number | null
+  chiffre_affaires: number | null
+  total_bilan: number | null
+  date_creation: string | null
+  cloture_exercice: string
+  regime_reel: boolean | null
+  depenses_recherche: number | null
+  depenses_innovation: number | null
+  charges_deductibles: number | null
+  capital_personnes_physiques: boolean | null
+  creation_nouvelle: boolean | null
+  dirigee_par_chercheurs: boolean | null
+}
+
+export interface NouveauClient extends ProfilSaisi {
+  raison_sociale: string
+  siren: string | null
+  secteur_naf: string | null
+  aide_jei: number | null
+}
+
 export interface FicheClientApi {
   client: ClientApi
   impacts: ImpactApi[]
   actions: ActionApi[]
+  eligibilite: { teste_le: string; resultats: EligibiliteApi[] } | null
 }
 
 export type MotifPasUtile = 'deja_connu' | 'client_non_concerne' | 'montant_trop_faible' | 'trop_tot' | 'information_erronee' | 'autre'
@@ -242,6 +284,9 @@ export const api = {
   supervision: () => requete<EtatSource[]>('/supervision/collecte'),
   portefeuille: () => requete<PortefeuilleApi>('/portefeuille'),
   ficheClient: (id: string) => requete<FicheClientApi>(`/portefeuille/clients/${id}`),
+  testerEligibilite: (profil: ProfilSaisi) => requete<EligibiliteApi[]>('/portefeuille/eligibilite', { method: 'POST', body: JSON.stringify(profil) }),
+  ajouterClient: (client: NouveauClient) =>
+    requete<{ id: string; code: string }>('/portefeuille/clients', { method: 'POST', body: JSON.stringify(client) }),
   alerteLue: (id: string) => requete<void>(`/alertes/${id}/lue`, { method: 'POST' }),
   avisAlerte: (id: string, utile: boolean, motif: MotifPasUtile | null = null) =>
     requete<void>(`/alertes/${id}/avis`, { method: 'POST', body: JSON.stringify({ utile, motif }) }),

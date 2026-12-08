@@ -1,6 +1,6 @@
 // Service worker de Leypilot : coque hors ligne et notifications Web Push.
-const CACHE_NAME = 'leypilot-shell-v3'
-const APP_SHELL = ['/', '/manifest.webmanifest', '/favicon.svg']
+const CACHE_NAME = 'leypilot-shell-v4'
+const APP_SHELL = ['/', '/manifest.webmanifest', '/favicon.svg', '/logo-leyton.png']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)))

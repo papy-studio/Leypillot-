@@ -77,3 +77,15 @@ def test_une_mesure_sans_valeur_lisible_est_ecartee_avec_son_motif(session):
     assert bilan.ecartees == [
         (mesure.id, "valeurs non numériques ('le taux actuel' → 'un taux réduit')")
     ]
+
+
+def test_demo_sans_textes_charge_comptes_et_clients_seulement(session):
+    """Base de départ de la démonstration avec source-demo : les textes viendront du site."""
+    from leypilot.commun.modeles.collecte import Document
+    from leypilot.commun.modeles.plateforme import Utilisateur
+
+    charger_demo(session, MOT_DE_PASSE, AUJOURD_HUI, avec_textes=False)
+    assert session.scalar(select(func.count()).select_from(Client)) == 24
+    assert session.scalar(select(func.count()).select_from(Utilisateur)) == 3
+    assert session.scalar(select(func.count()).select_from(Document)) == 0
+    assert session.scalar(select(func.count()).select_from(Mesure)) == 0

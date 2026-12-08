@@ -12,6 +12,7 @@ const NOM_SOURCE: Record<string, string> = {
   AN: 'Assemblée nationale',
   SENAT: 'Sénat',
   BOFIP: 'BOFiP-Impôts',
+  DEMO: 'source-demo (fictif)',
 }
 
 const TEXTE_PUSH: Record<EtatPush, string> = {

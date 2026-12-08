@@ -43,6 +43,7 @@ NOM_SOURCE = {
     "AN": "Assemblée nationale",
     "SENAT": "Sénat",
     "BOFIP": "BOFiP-Impôts",
+    "DEMO": "source-demo (fictif)",
 }
 NOM_PARAMETRE = {"taux": "Taux", "plafond_depenses": "Plafond des dépenses"}
 MOIS = "janv. févr. mars avr. mai juin juil. août sept. oct. nov. déc.".split()
@@ -338,6 +339,8 @@ def fiche_client(client_id: int, consultant: ConsultantDep, session: SessionDep)
         "client": vue,
         "impacts": [_vue_impact(session, i, mesures[i.mesure_id]) for i in impacts],
         "actions": _actions(session, client.id, consultant.id),
+        # Test d'éligibilité fait à l'ajout du client (None pour les clients importés).
+        "eligibilite": client.eligibilite,
     }
 
 

@@ -18,6 +18,9 @@ build/
 # Données brutes collectées
 donnees_brutes/
 
+# Documents déposés sur le site source-demo pendant une démonstration
+source_demo/depot/
+
 # Front
 web/node_modules/
 web/dist/

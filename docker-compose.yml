@@ -20,5 +20,19 @@ services:
       db:
         condition: service_healthy
 
+  # Site de démonstration : « docker compose --profile demo up », puis
+  # SOURCE_DEMO_URL=http://source-demo:8100 dans .env. Absent sans le profil.
+  source-demo:
+    build: .
+    profiles: ["demo"]
+    command: uvicorn source_demo.app:app --host 0.0.0.0 --port 8100
+    ports:
+      # Site sans mot de passe : ouvert à cette machine seulement, pas au réseau.
+      # L'API le joint par le réseau interne de Docker (http://source-demo:8100).
+      - "127.0.0.1:8100:8100"
+    volumes:
+      - depot_demo:/app/source_demo/depot
+
 volumes:
   pgdata:
+  depot_demo:

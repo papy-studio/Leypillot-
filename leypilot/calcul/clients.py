@@ -87,20 +87,32 @@ def entrees_client(session: Session, client: Client, dispositif: str) -> dict:
         entrees["aide_declaree"] = (
             declaration.aide_declaree_eur if declaration is not None else None
         )
-        # Pas encore dans le profil client : nécessaire seulement si une mesure porte sur
-        # la part minimale des dépenses de recherche (le moteur le signale alors).
-        entrees["part_depenses_recherche"] = None
+        entrees["part_depenses_recherche"] = part_depenses_recherche(session, client)
     return entrees
+
+
+def part_depenses_recherche(session: Session, client: Client) -> Decimal | None:
+    """Dépenses de recherche (dernière déclaration CIR) / charges déductibles du client.
+
+    Connue seulement pour un client saisi avec le test d'éligibilité ; sinon None, et le
+    moteur la demande si une mesure porte sur la part minimale (champs obligatoires)."""
+    if not client.charges_deductibles_eur:
+        return None
+    recherche = session.scalar(
+        select(ClientDispositif.depenses_eligibles_eur)
+        .where(ClientDispositif.client_id == client.id, ClientDispositif.dispositif == "CIR")
+        .order_by(ClientDispositif.annee.desc())
+    )
+    if recherche is None:
+        return None
+    return round(Decimal(recherche) / Decimal(client.charges_deductibles_eur), 4)
 
 
 def clients_concernes(session: Session, dispositif: str) -> list[Client]:
     """Les clients qui ont déjà déclaré ce dispositif (ceux qu'une mesure peut toucher)."""
+    # Sous-requête plutôt que DISTINCT : PostgreSQL ne sait pas comparer deux valeurs
+    # json (colonne client.eligibilite), et refuse un DISTINCT sur toute la ligne.
+    declarants = select(ClientDispositif.client_id).where(ClientDispositif.dispositif == dispositif)
     return list(
-        session.scalars(
-            select(Client)
-            .join(ClientDispositif, ClientDispositif.client_id == Client.id)
-            .where(ClientDispositif.dispositif == dispositif)
-            .distinct()
-            .order_by(Client.id)
-        )
+        session.scalars(select(Client).where(Client.id.in_(declarants)).order_by(Client.id))
     )

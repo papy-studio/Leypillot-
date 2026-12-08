@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { Card, Kpi, LawTrack, PageHeader, Pill, PriorityPill } from '../components/ui'
 import Icon from '../components/Icon'
 import DecisionPanel from '../components/DecisionPanel'
+import Eligibilite from '../components/Eligibilite'
 import { decisionLisible } from '../journal'
 import { api, ErreurApi, type FicheClientApi, type ImpactApi, type LigneJournal } from '../api'
 import { DISPOSITIF_LABEL, euro, type Dispositif } from '../data'
@@ -104,16 +105,24 @@ export default function ClientReel({ id }: { id: string }) {
   const [erreur, setErreur] = useState<string | null>(null)
   const [decisions, setDecisions] = useState<Record<number, LigneJournal>>({})
 
+  const [relu, setRelu] = useState(0)
+
   useEffect(() => {
     let actif = true
     api
       .ficheClient(id)
-      .then((f) => actif && setFiche(f))
+      .then((f) => {
+        if (!actif) return
+        setFiche(f)
+        // Client tout juste ajouté : le chiffrage tourne en arrière-plan, on relit une fois.
+        const ajouteAujourdhui = f.eligibilite?.teste_le === new Date().toISOString().slice(0, 10)
+        if (ajouteAujourdhui && f.impacts.length === 0 && relu === 0) setTimeout(() => actif && setRelu(1), 2500)
+      })
       .catch((e: unknown) => actif && setErreur(e instanceof ErreurApi && e.statut === 404 ? 'Ce client n’est pas dans votre portefeuille.' : String(e instanceof Error ? e.message : e)))
     return () => {
       actif = false
     }
-  }, [id])
+  }, [id, relu])
 
   if (erreur)
     return (
@@ -164,6 +173,14 @@ export default function ClientReel({ id }: { id: string }) {
         <Card>
           <p className="empty">Aucune mesure suivie ne touche ce client pour l’instant.</p>
         </Card>
+      )}
+      {fiche.eligibilite && (
+        <>
+          <h2 className="section-title">
+            Éligibilité aux dispositifs <span className="muted small">testée le {dateCourte(fiche.eligibilite.teste_le)}</span>
+          </h2>
+          <Eligibilite resultats={fiche.eligibilite.resultats} />
+        </>
       )}
       {impacts.map((i) => (
         <Impact key={i.measureId} i={i} />

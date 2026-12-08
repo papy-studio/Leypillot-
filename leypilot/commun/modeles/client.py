@@ -8,6 +8,8 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    JSON,
+    Boolean,
     Computed,
     Date,
     DateTime,
@@ -40,6 +42,13 @@ class Client(Base):
     date_creation: Mapped[date | None] = mapped_column(Date)  # JEI : âge < 8 ans
     secteur_naf: Mapped[str | None] = mapped_column(String(6))  # ex. « 62.01Z »
     cloture_exercice: Mapped[str] = mapped_column(String(5), default="12-31")  # MM-JJ
+    # Test d'éligibilité (bouton « Ajouter un client ») : None = pas renseigné.
+    charges_deductibles_eur: Mapped[Decimal | None] = mapped_column(MONTANT)  # JEI, 3°
+    regime_reel: Mapped[bool | None] = mapped_column(Boolean)  # CIR et CII : imposée au réel
+    capital_personnes_physiques: Mapped[bool | None] = mapped_column(Boolean)  # JEI, 4°
+    creation_nouvelle: Mapped[bool | None] = mapped_column(Boolean)  # JEI, 5°
+    dirigee_par_chercheurs: Mapped[bool | None] = mapped_column(Boolean)  # JEI, 3° b
+    eligibilite: Mapped[dict | None] = mapped_column(JSON)  # résultat montré au consultant
     profil_complet: Mapped[bool] = mapped_column(
         Computed(
             "taille IS NOT NULL AND effectif IS NOT NULL "
