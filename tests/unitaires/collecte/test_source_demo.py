@@ -198,20 +198,105 @@ def test_la_surveillance_lit_chaque_depot_une_fois_et_lance_la_chaine(
     assert (tmp_path / "bruts" / "source_demo" / "0001_01_amendement_CII_depose.txt").exists()
 
 
-def test_une_coupure_du_site_est_inscrite_une_fois(tmp_path, fabrique_sessions):
-    def panne(requete):
-        raise httpx.ConnectError("refusé", request=requete)
+def test_une_coupure_du_site_est_inscrite_une_fois_puis_son_retour(
+    site, tmp_path, fabrique_sessions
+):
+    exemple = "01_amendement_CII_depose.txt"
+    site.put(f"/depot/{exemple}", content=(EXEMPLES / exemple).read_bytes())
+    coupe = False
+
+    def reseau(requete):
+        if coupe:
+            raise httpx.ConnectError("refusé", request=requete)
+        return _relayer(site, requete)
 
     surveillance = Surveillance(
         fabrique_sessions,
         ConnecteurSourceDemo(
-            "http://demo", tmp_path, httpx.Client(transport=httpx.MockTransport(panne))
+            "http://demo", tmp_path, httpx.Client(transport=httpx.MockTransport(reseau))
         ),
     )
+    assert surveillance() == 1
+    coupe = True
     assert surveillance() == 0 and surveillance() == 0
+    coupe = False
+    assert surveillance() == 0 and surveillance() == 0  # revenu, rien de neuf : 304
     with fabrique_sessions() as session:
-        [execution] = session.query(ExecutionCollecte).all()
-        assert execution.statut == "echec" and "injoignable" in (execution.message or "")
+        executions = session.query(ExecutionCollecte).order_by(ExecutionCollecte.id).all()
+        assert [(e.statut, e.message) for e in executions][1:] == [
+            ("echec", executions[1].message),
+            ("ok", "source-demo de nouveau joignable"),
+        ]
+        assert "injoignable" in (executions[1].message or "")
+
+
+def test_apres_un_echec_d_enregistrement_le_flux_est_relu_une_minute_plus_tard(
+    site, tmp_path, fabrique_sessions, monkeypatch
+):
+    from types import SimpleNamespace
+
+    import leypilot.taches.source_demo as module
+
+    essais = []
+    vraie_collecte = module.executer_connecteur
+    monkeypatch.setattr(
+        module,
+        "executer_connecteur",
+        lambda *a: essais.append(1) or SimpleNamespace(erreur="base refusée", resultats=[]),
+    )
+    exemple = "01_amendement_CII_depose.txt"
+    site.put(f"/depot/{exemple}", content=(EXEMPLES / exemple).read_bytes())
+    lecteur = connecteur(site, tmp_path)
+    surveillance = Surveillance(fabrique_sessions, lecteur)
+
+    assert surveillance() == 0 and essais == [1]
+    assert lecteur.etag is None  # flux non marqué comme lu
+    assert surveillance() == 0 and essais == [1]  # pas de nouvel essai avant une minute
+    assert surveillance.reprise_apres is not None
+    surveillance.reprise_apres = datetime.now(UTC)  # la minute est passée
+    monkeypatch.setattr(module, "executer_connecteur", vraie_collecte)
+    assert surveillance() == 1  # relu, enregistré cette fois
+    assert lecteur.etag is not None
+
+
+def _pdf(lignes: list[str]) -> bytes:
+    """Un PDF minimal (une page, police standard), sans bibliothèque d'écriture."""
+    flux = (
+        "BT /F1 11 Tf 50 780 Td 14 TL "
+        + " ".join("(" + ligne.replace("(", "\\(").replace(")", "\\)") + ") '" for ligne in lignes)
+        + " ET"
+    )
+    contenu = flux.encode("cp1252")
+    objets = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R"
+        b" /Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n" % len(contenu) + contenu + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    ]
+    sortie, positions = bytearray(b"%PDF-1.4\n"), []
+    for numero, objet in enumerate(objets, 1):
+        positions.append(len(sortie))
+        sortie += b"%d 0 obj\n" % numero + objet + b"\nendobj\n"
+    xref = len(sortie)
+    sortie += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objets) + 1)
+    sortie += b"".join(b"%010d 00000 n \n" % p for p in positions)
+    sortie += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objets) + 1,
+        xref,
+    )
+    return bytes(sortie)
+
+
+def test_lire_un_pdf():
+    texte = texte_du_fichier(
+        "amendement.pdf",
+        _pdf(["Type : amendement", "Numéro : I-2099", "Le taux de 20 % est remplacé par 15 %."]),
+    )
+    entete, corps = separer_entete(texte)
+    assert entete["numero"] == "I-2099"
+    assert "remplacé par 15 %" in corps
 
 
 def test_au_redemarrage_la_chaine_rattrape_une_fois(site, tmp_path, fabrique_sessions):

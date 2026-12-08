@@ -71,7 +71,10 @@ class Surveillance:
                 self._inscrire("echec", f"source-demo injoignable : {erreur}")
             self.joignable = False
             return 0
-        if self.joignable is not True:
+        if self.joignable is False:  # retour après une coupure : la supervision le montre
+            journal.info("source-demo de nouveau joignable : %s", self.connecteur.url)
+            self._inscrire("ok", "source-demo de nouveau joignable")
+        elif self.joignable is None:
             journal.info("source-demo connectée : %s", self.connecteur.url)
             if not self.connecteur.flux:
                 self._inscrire("ok", "source-demo connectée, aucun document déposé")
