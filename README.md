@@ -157,13 +157,13 @@ Les migrations Alembic sont appliquées au démarrage du conteneur API. Pour act
 
 ### Démonstration
 
-Pour remplir une base neuve avec le client B (24 clients fictifs, un amendement fictif qui ramène le taux du CII de 20 %, taux en vigueur, à 10 %, puis le texte adopté, chiffrage et alertes : 80 000 € → 40 000 €), lancer une fois :
+Pour remplir une base neuve avec le portefeuille de démonstration (six clients fictifs chez `consultant1`, chacun suivi pour un seul produit Leyton : deux pour le CII dont le client B, deux pour le CIR, deux pour la JEI ; voir `donnees_exemple/demo_clients_leyton.json`), un amendement fictif qui ramène le taux du CII de 20 %, taux en vigueur, à 10 %, puis le texte adopté, chiffrage et alertes (client B : 80 000 € → 40 000 €), lancer une fois :
 
 ```bash
 docker compose exec api python -m leypilot.taches.demo
 ```
 
-La commande demande le mot de passe des trois comptes de démonstration (`consultant1@leypilot.demo` à `consultant3@leypilot.demo`) ; le client B est dans le portefeuille de `consultant1`. Les documents sont marqués « fictif » et datés par rapport au jour du lancement (entrée en vigueur au 1er janvier suivant). Sans compte, le bouton « Voir la démo » de l'écran de connexion montre les maquettes validées, sans base.
+La commande demande le mot de passe des trois comptes de démonstration (`consultant1@leypilot.demo` à `consultant3@leypilot.demo`) ; les six clients sont dans le portefeuille de `consultant1`. Avec `--sans-textes`, seuls les comptes et les clients sont chargés : c'est la base de départ de la démonstration avec le site source-demo. Les 24 clients du lot 3 (`donnees_exemple/lot3_clients_fictifs.json`) restent utilisés par les tests. Les documents sont marqués « fictif » et datés par rapport au jour du lancement (entrée en vigueur au 1er janvier suivant). Sans compte, le bouton « Voir la démo » de l'écran de connexion montre les maquettes validées, sans base.
 
 Avant le premier démarrage, renseigner dans `.env` un `JWT_SECRET` aléatoire d'au moins 32 caractères (sinon la connexion est refusée) et, pour les notifications, les clés produites par `python -m leypilot.api.push cles`.
 

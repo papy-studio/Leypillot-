@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 from leypilot.commun.modeles.client import Client, ClientDispositif
 
 CLIENTS_FICTIFS = Path(__file__).parents[2] / "donnees_exemple" / "lot3_clients_fictifs.json"
+# Portefeuille de la démonstration : six clients, chacun suivi pour un seul produit Leyton.
+CLIENTS_DEMO = Path(__file__).parents[2] / "donnees_exemple" / "demo_clients_leyton.json"
 
 
 def _decimal(valeur) -> Decimal | None:
@@ -43,6 +45,11 @@ def charger_clients_fictifs(session: Session, fichier: Path = CLIENTS_FICTIFS) -
                 ),
                 secteur_naf=ligne.get("secteur_naf"),
                 cloture_exercice=ligne.get("cloture_exercice", "12-31"),
+                charges_deductibles_eur=_decimal(ligne.get("charges_deductibles_eur")),
+                regime_reel=ligne.get("regime_reel"),
+                capital_personnes_physiques=ligne.get("capital_personnes_physiques"),
+                creation_nouvelle=ligne.get("creation_nouvelle"),
+                dirigee_par_chercheurs=ligne.get("dirigee_par_chercheurs"),
             )
             session.add(client)
             for declaration in ligne.get("dispositifs", []):
@@ -92,20 +99,27 @@ def entrees_client(session: Session, client: Client, dispositif: str) -> dict:
 
 
 def part_depenses_recherche(session: Session, client: Client) -> Decimal | None:
-    """Dépenses de recherche (dernière déclaration CIR) / charges déductibles du client.
+    """Dépenses de recherche / charges déductibles du client.
 
-    Connue seulement pour un client saisi avec le test d'éligibilité ; sinon None, et le
-    moteur la demande si une mesure porte sur la part minimale (champs obligatoires)."""
+    Les dépenses de recherche sont lues dans la dernière déclaration CIR, à défaut dans la
+    dernière déclaration JEI qui en porte (client suivi pour la seule JEI). Connue seulement
+    si les charges déductibles sont renseignées ; sinon None, et le moteur la demande si une
+    mesure porte sur la part minimale (champs obligatoires)."""
     if not client.charges_deductibles_eur:
         return None
-    recherche = session.scalar(
-        select(ClientDispositif.depenses_eligibles_eur)
-        .where(ClientDispositif.client_id == client.id, ClientDispositif.dispositif == "CIR")
-        .order_by(ClientDispositif.annee.desc())
-    )
-    if recherche is None:
-        return None
-    return round(Decimal(recherche) / Decimal(client.charges_deductibles_eur), 4)
+    for dispositif in ("CIR", "JEI"):
+        recherche = session.scalar(
+            select(ClientDispositif.depenses_eligibles_eur)
+            .where(
+                ClientDispositif.client_id == client.id,
+                ClientDispositif.dispositif == dispositif,
+                ClientDispositif.depenses_eligibles_eur.is_not(None),
+            )
+            .order_by(ClientDispositif.annee.desc())
+        )
+        if recherche is not None:
+            return round(Decimal(recherche) / Decimal(client.charges_deductibles_eur), 4)
+    return None
 
 
 def clients_concernes(session: Session, dispositif: str) -> list[Client]:

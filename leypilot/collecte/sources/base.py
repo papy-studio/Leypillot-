@@ -95,8 +95,14 @@ class Connecteur(Protocol):
         ...
 
 
-def client_http(timeout: float = 120) -> httpx.Client:
-    return httpx.Client(headers={"User-Agent": AGENT}, timeout=timeout, follow_redirects=True)
+def client_http(timeout: float = 120, garder_connexion: bool = True) -> httpx.Client:
+    """Client HTTP des sources. ``garder_connexion=False`` ouvre une connexion neuve à chaque
+    requête : pour une source relue à intervalle court, une connexion gardée ouverte peut
+    être fermée par le serveur au moment même où on la réutilise (« Connection reset »)."""
+    limites = httpx.Limits() if garder_connexion else httpx.Limits(max_keepalive_connections=0)
+    return httpx.Client(
+        headers={"User-Agent": AGENT}, timeout=timeout, follow_redirects=True, limits=limites
+    )
 
 
 ESSAIS_TELECHARGEMENT = 5

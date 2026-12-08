@@ -1,0 +1,119 @@
+{
+  "description": "Clients FICTIFS de la démonstration : six entreprises, chacune suivie par Leyton pour un seul produit (deux pour le CII, deux pour le CIR, deux pour la JEI), toutes dans le portefeuille de consultant1. Chaque paire réagit différemment au même texte : le client B reste le fil rouge du CII (400 000 € de dépenses) ; pour la JEI, part des dépenses de recherche = dépenses de recherche déclarées / charges déductibles (22 % pour Nébula Bio, 50 % pour Kairn Quantique).",
+  "clients": [
+    {
+      "id": 1,
+      "code": "CLI-B",
+      "consultant_id": 1,
+      "raison_sociale": "Client B — Atelier Boréal SAS",
+      "siren": "900000016",
+      "taille": "PME",
+      "effectif": 48,
+      "chiffre_affaires_eur": 7800000,
+      "total_bilan_eur": 5200000,
+      "date_creation": "2016-03-14",
+      "secteur_naf": "28.99B",
+      "cloture_exercice": "12-31",
+      "regime_reel": true,
+      "dispositifs": [
+        {"dispositif": "CII", "annee": 2025, "depenses_eligibles_eur": 400000, "taux_applique": 0.2, "aide_declaree_eur": 80000}
+      ]
+    },
+    {
+      "id": 2,
+      "code": "CLI-LUMIO",
+      "consultant_id": 1,
+      "raison_sociale": "Lumio Éclairage SAS",
+      "siren": "900000100",
+      "taille": "PME",
+      "effectif": 22,
+      "chiffre_affaires_eur": 3100000,
+      "total_bilan_eur": 2200000,
+      "date_creation": "2014-09-01",
+      "secteur_naf": "27.40Z",
+      "cloture_exercice": "12-31",
+      "regime_reel": true,
+      "dispositifs": [
+        {"dispositif": "CII", "annee": 2025, "depenses_eligibles_eur": 150000, "taux_applique": 0.2, "aide_declaree_eur": 30000}
+      ]
+    },
+    {
+      "id": 3,
+      "code": "CLI-HALCYON",
+      "consultant_id": 1,
+      "raison_sociale": "Halcyon Matériaux SAS",
+      "siren": "900000118",
+      "taille": "PME",
+      "effectif": 85,
+      "chiffre_affaires_eur": 14000000,
+      "total_bilan_eur": 9500000,
+      "date_creation": "2009-05-18",
+      "secteur_naf": "20.59Z",
+      "cloture_exercice": "12-31",
+      "regime_reel": true,
+      "dispositifs": [
+        {"dispositif": "CIR", "annee": 2025, "depenses_eligibles_eur": 900000, "taux_applique": 0.3, "aide_declaree_eur": 270000}
+      ]
+    },
+    {
+      "id": 4,
+      "code": "CLI-VECTORA",
+      "consultant_id": 1,
+      "raison_sociale": "Vectora Aéro SA",
+      "siren": "900000126",
+      "taille": "ETI",
+      "effectif": 1200,
+      "chiffre_affaires_eur": 260000000,
+      "total_bilan_eur": 310000000,
+      "date_creation": "1987-02-02",
+      "secteur_naf": "30.30Z",
+      "cloture_exercice": "12-31",
+      "regime_reel": true,
+      "dispositifs": [
+        {"dispositif": "CIR", "annee": 2025, "depenses_eligibles_eur": 12000000, "taux_applique": 0.3, "aide_declaree_eur": 3600000}
+      ]
+    },
+    {
+      "id": 5,
+      "code": "CLI-NEBULA",
+      "consultant_id": 1,
+      "raison_sociale": "Nébula Bio SAS",
+      "siren": "900000134",
+      "taille": "PME",
+      "effectif": 18,
+      "chiffre_affaires_eur": 1200000,
+      "total_bilan_eur": 2400000,
+      "date_creation": "2022-04-11",
+      "secteur_naf": "72.11Z",
+      "cloture_exercice": "12-31",
+      "regime_reel": true,
+      "charges_deductibles_eur": 1000000,
+      "capital_personnes_physiques": true,
+      "creation_nouvelle": true,
+      "dispositifs": [
+        {"dispositif": "JEI", "annee": 2025, "depenses_eligibles_eur": 220000, "taux_applique": null, "aide_declaree_eur": 120000}
+      ]
+    },
+    {
+      "id": 6,
+      "code": "CLI-KAIRN",
+      "consultant_id": 1,
+      "raison_sociale": "Kairn Quantique SAS",
+      "siren": "900000142",
+      "taille": "PME",
+      "effectif": 9,
+      "chiffre_affaires_eur": 400000,
+      "total_bilan_eur": 1100000,
+      "date_creation": "2023-09-04",
+      "secteur_naf": "72.19Z",
+      "cloture_exercice": "12-31",
+      "regime_reel": true,
+      "charges_deductibles_eur": 600000,
+      "capital_personnes_physiques": true,
+      "creation_nouvelle": true,
+      "dispositifs": [
+        {"dispositif": "JEI", "annee": 2025, "depenses_eligibles_eur": 300000, "taux_applique": null, "aide_declaree_eur": 75000}
+      ]
+    }
+  ]
+}

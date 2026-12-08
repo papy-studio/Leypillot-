@@ -6,7 +6,10 @@ Ce que la commande fait, sans rien supprimer :
 
 1. crée les comptes consultants des clients fictifs s'ils n'existent pas
    (``consultant1@leypilot.demo`` à ``consultant3@leypilot.demo``, même mot de passe) ;
-2. charge les 24 clients fictifs du lot 3 (dont le client B) ;
+2. charge les six clients fictifs de la démonstration
+   (``donnees_exemple/demo_clients_leyton.json``), tous dans le portefeuille de
+   ``consultant1`` et chacun suivi pour un seul produit Leyton : deux pour le CII
+   (dont le client B), deux pour le CIR, deux pour la JEI ;
 3. enregistre, comme le ferait la collecte du lot 1, deux documents fictifs de
    l'Assemblée nationale : l'amendement qui ramène le taux du CII de 20 % (taux en
    vigueur, lu dans la loi) à 10 %, puis le texte adopté. Les dates sont calées sur
@@ -34,7 +37,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from leypilot.api.comptes import creer_compte
-from leypilot.calcul.clients import CLIENTS_FICTIFS, charger_clients_fictifs
+from leypilot.calcul.clients import CLIENTS_DEMO, charger_clients_fictifs
 from leypilot.collecte import depot
 from leypilot.collecte.completude import Rapport
 from leypilot.collecte.sources.base import Collecte, DocumentBrut, Source, TypeTexte
@@ -88,12 +91,9 @@ def documents_demo(aujourd_hui: date) -> list[DocumentBrut]:
 
 
 def comptes_demo(session: Session, mot_de_passe: str) -> list[int]:
-    """Un compte par consultant référencé dans les clients fictifs (identifiants 1, 2, 3)."""
-    import json
-
-    attendus = sorted(
-        {c["consultant_id"] for c in json.loads(CLIENTS_FICTIFS.read_text("utf-8"))["clients"]}
-    )
+    """Les trois comptes consultants de la démonstration (identifiants 1, 2, 3) ; le
+    portefeuille de démonstration est entièrement chez consultant1."""
+    attendus = [1, 2, 3]
     crees = []
     for numero in attendus:
         if session.get(Utilisateur, numero) is not None:
@@ -116,7 +116,7 @@ def charger_demo(
     session: Session, mot_de_passe: str, aujourd_hui: date, avec_textes: bool = True
 ) -> None:
     comptes = comptes_demo(session, mot_de_passe)
-    clients = charger_clients_fictifs(session)
+    clients = charger_clients_fictifs(session, CLIENTS_DEMO)
     if avec_textes:
         documents = documents_demo(aujourd_hui)
         rapport = Rapport(len(documents), len(documents), [])

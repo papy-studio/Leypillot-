@@ -85,7 +85,70 @@ def test_demo_sans_textes_charge_comptes_et_clients_seulement(session):
     from leypilot.commun.modeles.plateforme import Utilisateur
 
     charger_demo(session, MOT_DE_PASSE, AUJOURD_HUI, avec_textes=False)
-    assert session.scalar(select(func.count()).select_from(Client)) == 24
+    assert session.scalar(select(func.count()).select_from(Client)) == 6
     assert session.scalar(select(func.count()).select_from(Utilisateur)) == 3
     assert session.scalar(select(func.count()).select_from(Document)) == 0
     assert session.scalar(select(func.count()).select_from(Mesure)) == 0
+
+
+def test_le_portefeuille_de_demo_a_un_seul_produit_leyton_par_client(session):
+    """Six clients chez consultant1 : deux pour le CII, deux pour le CIR, deux pour la JEI."""
+    from collections import Counter
+
+    from leypilot.commun.modeles.client import ClientDispositif
+
+    charger_demo(session, MOT_DE_PASSE, AUJOURD_HUI, avec_textes=False)
+    clients = session.scalars(select(Client)).all()
+    assert {c.consultant_id for c in clients} == {1}
+    produits = {
+        c.code: set(session.scalars(select(ClientDispositif.dispositif).filter_by(client_id=c.id)))
+        for c in clients
+    }
+    assert all(len(p) == 1 for p in produits.values())
+    assert Counter(p.pop() for p in produits.values()) == {"CII": 2, "CIR": 2, "JEI": 2}
+
+
+def test_la_part_de_recherche_d_un_client_jei_seule_vient_de_sa_declaration_jei(session):
+    from leypilot.calcul.clients import part_depenses_recherche
+
+    charger_demo(session, MOT_DE_PASSE, AUJOURD_HUI, avec_textes=False)
+    part = {
+        code: part_depenses_recherche(session, session.scalar(select(Client).filter_by(code=code)))
+        for code in ("CLI-NEBULA", "CLI-KAIRN", "CLI-HALCYON")
+    }
+    assert part == {"CLI-NEBULA": Decimal("0.22"), "CLI-KAIRN": Decimal("0.5"), "CLI-HALCYON": None}
+
+
+def test_chaque_paire_de_clients_reagit_differemment_au_meme_texte(session):
+    """Les exemples 05 (CIR 30 % → 25 %) et 06 (part de recherche JEI 20 % → 25 %)."""
+    charger_demo(session, MOT_DE_PASSE, AUJOURD_HUI, avec_textes=False)
+    for dispositif, parametre, avant, apres in [
+        ("CIR", "taux", "30 %", "25 %"),
+        ("JEI", "part_depenses_recherche", "20 %", "25 %"),
+    ]:
+        session.add(
+            Mesure(
+                dispositif=dispositif,
+                parametre=parametre,
+                article_vise="code général des impôts",
+                ancienne_valeur=avant,
+                nouvelle_valeur=apres,
+                statut=StatutMesure.PROPOSEE,
+                date_entree_vigueur=date(2027, 1, 1),
+            )
+        )
+    session.flush()
+
+    bilan = chiffrer_mesures(session, AUJOURD_HUI)
+
+    assert bilan.erreurs == [] and bilan.ecartees == []
+    ecarts = {
+        session.get(Client, i.client_id).code: (i.statut_chiffrage, i.ecart)
+        for i in session.scalars(select(Impact))
+    }
+    assert ecarts == {
+        "CLI-HALCYON": ("ok", Decimal("45000.00")),
+        "CLI-VECTORA": ("ok", Decimal("600000.00")),
+        "CLI-NEBULA": ("ok", Decimal("120000.00")),  # 22 % < 25 % : perd le statut JEI
+        "CLI-KAIRN": ("ok", Decimal("0.00")),  # 50 % : pas touchée
+    }

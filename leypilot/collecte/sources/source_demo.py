@@ -286,7 +286,9 @@ class ConnecteurSourceDemo:
     def __init__(self, url: str, dossier_brut: Path, client: httpx.Client | None = None) -> None:
         self.url = url.rstrip("/") + "/"
         self.dossier = dossier_brut / "source_demo"
-        self.client = client or client_http(timeout=15)
+        # Relu toutes les quelques secondes : une connexion neuve à chaque lecture, sinon le
+        # serveur (5 s d'inactivité chez uvicorn) ferme parfois celle qu'on réutilise.
+        self.client = client or client_http(timeout=15, garder_connexion=False)
         self.etag: str | None = None
         self.flux: list[EntreeFlux] = []
         self._etag_recu: str | None = None
