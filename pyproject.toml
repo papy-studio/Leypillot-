@@ -47,3 +47,6 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# source_demo/ (site de démonstration) est hors du paquet installé : la racine doit être
+# importable quand on lance « pytest » (CI), pas seulement « python -m pytest ».
+pythonpath = ["."]

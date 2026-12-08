@@ -62,6 +62,7 @@ def test_l_entete_dit_la_nature_le_numero_et_le_sort():
     assert document.etape == "adoption"
     assert document.identifiant == "DEMO-AMENDEMENT-I-2001"
     assert document.dossier_legislatif == "PLF 2027"
+    assert document.date_document is not None
     assert document.date_document.isoformat() == "2026-12-07"
     assert not document.texte.startswith("Type")  # l'en-tête ne fait pas partie du texte
     assert "le taux : « 20 % » est remplacé par le taux : « 10 % »" in document.texte
@@ -99,6 +100,7 @@ def test_une_premiere_ligne_qui_n_est_pas_un_en_tete_reste_dans_le_texte():
 
 def test_date_de_l_en_tete():
     document = document_demo(entree(), "Type : loi\nDate : 29/12/2026\n\nLOI n° 2026-1")
+    assert document.date_document is not None
     assert document.date_document.isoformat() == "2026-12-29"
 
 
