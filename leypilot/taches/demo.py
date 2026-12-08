@@ -16,6 +16,10 @@ Ce que la commande fait, sans rien supprimer :
 
 Les documents sont marqués « fictif » : ce ne sont pas de vrais textes officiels.
 Relancer la commande ne crée pas de doublon.
+
+Avec ``--sans-textes``, seuls les comptes et les clients sont chargés (étapes 1 et 2) :
+c'est la base de départ de la démonstration avec le site source-demo, où les textes
+sont déposés en direct.
 """
 
 from __future__ import annotations
@@ -108,14 +112,17 @@ def comptes_demo(session: Session, mot_de_passe: str) -> list[int]:
     return crees
 
 
-def charger_demo(session: Session, mot_de_passe: str, aujourd_hui: date) -> None:
+def charger_demo(
+    session: Session, mot_de_passe: str, aujourd_hui: date, avec_textes: bool = True
+) -> None:
     comptes = comptes_demo(session, mot_de_passe)
     clients = charger_clients_fictifs(session)
-    documents = documents_demo(aujourd_hui)
-    rapport = Rapport(len(documents), len(documents), [])
-    depot.enregistrer_collecte(
-        session, Collecte(Source.AN, "demonstration", documents, rapport, len(documents))
-    )
+    if avec_textes:
+        documents = documents_demo(aujourd_hui)
+        rapport = Rapport(len(documents), len(documents), [])
+        depot.enregistrer_collecte(
+            session, Collecte(Source.AN, "demonstration", documents, rapport, len(documents))
+        )
     session.commit()
     journal.info("Démo : %d compte(s) créé(s), %d client(s) fictif(s).", len(comptes), len(clients))
 
@@ -129,6 +136,11 @@ def main(arguments: list[str] | None = None) -> int:
 
     analyseur = argparse.ArgumentParser(prog="python -m leypilot.taches.demo")
     analyseur.add_argument("--stdin", action="store_true", help="lire le mot de passe sur stdin")
+    analyseur.add_argument(
+        "--sans-textes",
+        action="store_true",
+        help="comptes et clients seulement : les textes viendront du site source-demo",
+    )
     options = analyseur.parse_args(arguments)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     if options.stdin:
@@ -138,7 +150,13 @@ def main(arguments: list[str] | None = None) -> int:
 
     fuseau = reglages.collecte_fuseau_horaire
     with SessionLocal() as session:
-        charger_demo(session, mot_de_passe, date.today())
+        charger_demo(session, mot_de_passe, date.today(), avec_textes=not options.sans_textes)
+    if options.sans_textes:
+        print(
+            "Comptes et clients fictifs chargés, aucun texte : déposer les textes sur source-demo."
+        )
+        print("Connexion : consultant1@leypilot.demo.")
+        return 0
     print("Lot 2 :", executer_suivi_mesures(SessionLocal, fuseau, reglages).resume())
     print("Lot 3 :", executer_chiffrage(SessionLocal, fuseau).resume())
     creees, _ = executer_alertes(SessionLocal, fuseau)

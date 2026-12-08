@@ -27,11 +27,7 @@ export default function Connexion() {
       <main className="login">
         <div className="login-card card">
           <p className="brand">
-            <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
-              <circle cx="14" cy="18" r="11" fill="var(--orange)" />
-              <ellipse cx="23.5" cy="7" rx="6" ry="3.6" fill="var(--amber)" transform="rotate(-24 23.5 7)" />
-            </svg>
-            Leypilot
+            <img className="brand-logo" src="/logo-leyton.png" alt="Leyton" width="122" height="28" />
           </p>
           <h1>Connexion consultant</h1>
           <p className="muted">Votre copilote de veille sur le CIR, le CII et la JEI.</p>

@@ -6,7 +6,7 @@ import Icon from '../components/Icon'
 import { sources, STAGES, type Dispositif } from '../data'
 import { usePortefeuille } from '../portefeuille'
 
-const NOM_SOURCE: Record<string, string> = { JORF: 'Journal officiel', LEGI: 'Légifrance', AN: 'Assemblée nationale', SENAT: 'Sénat', BOFIP: 'BOFiP-Impôts' }
+const NOM_SOURCE: Record<string, string> = { JORF: 'Journal officiel', LEGI: 'Légifrance', AN: 'Assemblée nationale', SENAT: 'Sénat', BOFIP: 'BOFiP-Impôts', DEMO: 'source-demo (fictif)' }
 
 const FILTERS: ('Tous' | Dispositif)[] = ['Tous', 'CIR', 'CII', 'JEI', 'CIC']
 
