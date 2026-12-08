@@ -23,7 +23,7 @@ export default function Sidebar() {
     <aside className={`sidebar ${open ? 'is-open' : ''}`}>
       <div className="brand-row">
         <NavLink to="/" className="brand" aria-label="Leypilot, tableau de bord">
-          <img className="brand-logo" src="/logo-leyton.png" alt="Leyton" width="122" height="28" />
+          <img className="brand-logo" src="/logo-leypilot.svg" alt="Leypilot" width="151" height="28" />
         </NavLink>
         <button type="button" className="menu-btn" aria-expanded={open} aria-label="Menu" onClick={() => setOpen(!open)}>
           <Icon name="menu" />

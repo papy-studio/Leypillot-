@@ -27,7 +27,7 @@ export default function Connexion() {
       <main className="login">
         <div className="login-card card">
           <p className="brand">
-            <img className="brand-logo" src="/logo-leyton.png" alt="Leyton" width="122" height="28" />
+            <img className="brand-logo" src="/logo-leypilot.svg" alt="Leypilot" width="151" height="28" />
           </p>
           <h1>Connexion consultant</h1>
           <p className="muted">Votre copilote de veille sur le CIR, le CII et la JEI.</p>

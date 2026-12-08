@@ -6,39 +6,22 @@ import { api } from '../api'
 import { euro } from '../data'
 import { usePortefeuille } from '../portefeuille'
 
-interface ActionAFaire {
-  id: number
-  client_id: number
-  texte: string
-  echeance: string | null
-}
-
 const TABS = [
   { id: 'urgentes', label: 'Urgentes' },
   { id: 'a-traiter', label: 'À traiter' },
   { id: 'traitees', label: 'Traitées' },
 ] as const
 
-const TODO = [
-  'Appeler Nova Composites pour présenter l’impact',
-  'Envoyer le chiffrage à BioSynth Lab',
-  'Relire la règle « sous-traitance CIR »',
-  'Préparer le point mensuel avec Celtix Énergie',
-]
-
 export default function Alertes() {
   const { reel, alerts, clientById, measureById, thresholds, erreur } = usePortefeuille()
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('urgentes')
   const [feedback, setFeedback] = useState<Record<string, 'up' | 'down'>>({})
-  const [done, setDone] = useState<Record<number, boolean>>({ 3: true })
   const [handled, setHandled] = useState<Record<string, boolean>>({})
-  const [actions, setActions] = useState<ActionAFaire[]>([])
   const [utiles, setUtiles] = useState<number | null>(null)
 
   useEffect(() => {
     if (!reel) return
     api.indicateurs().then((i) => setUtiles(i.part_alertes_utiles)).catch(() => {})
-    api.actionsAFaire().then(setActions).catch(() => {})
   }, [reel])
 
   // Côté serveur, « traitée » = lue (G2) ; en démo, l'état reste dans la page.
@@ -149,34 +132,6 @@ export default function Alertes() {
         </div>
 
         <div className="side-col">
-          {reel ? (
-            <Card title="Ma file d’actions">
-              {actions.length === 0 ? (
-                <p className="empty">Aucune action à décider. Les actions arrivent avec les mesures votées.</p>
-              ) : (
-                <ul className="checklist">
-                  {actions.slice(0, 6).map((t) => (
-                    <li key={t.id}>
-                      <Link to={`/clients/${t.client_id}`}>{t.texte}</Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          ) : (
-          <Card title="Ma file d’actions">
-            <ul className="checklist">
-              {TODO.map((t, i) => (
-                <li key={t}>
-                  <label>
-                    <input type="checkbox" checked={!!done[i]} onChange={() => setDone((d) => ({ ...d, [i]: !d[i] }))} />
-                    <span>{t}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </Card>
-          )}
           <Card title="Vos seuils">
             <dl className="thresholds">
               <div>
