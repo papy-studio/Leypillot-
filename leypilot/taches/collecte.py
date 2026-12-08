@@ -144,3 +144,28 @@ def creer_planificateur_collecte(
         fuseau_horaire,
     )
     return scheduler
+
+
+def main() -> int:
+    """Lance la collecte une fois, tout de suite, puis la chaîne P2 → P3 → P4 : exactement
+    le travail de 06:00, sans attendre le planificateur.
+
+        python -m leypilot.taches.collecte
+    """
+    from leypilot.api.main import _chaine_apres_collecte
+    from leypilot.commun.database import SessionLocal
+
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s : %(message)s"
+    )
+    executer_collectes(
+        SessionLocal,
+        construire_connecteurs(reglages),
+        reglages.collecte_fuseau_horaire,
+        ensuite=_chaine_apres_collecte(),
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
